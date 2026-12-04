@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from scholarship.adapters.bundles import inspect_bundle
 from scholarship.adapters.providers import ContractError
 from scholarship.config import settings
-from scholarship.domains.retrieval_profile import canonical, digest
+from scholarship.domains.retrieval.profile import canonical, digest
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 

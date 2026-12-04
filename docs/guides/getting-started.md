@@ -2,16 +2,16 @@
 
 ## 环境
 
-本地工具链已验证 macOS Apple Silicon。准备 Docker Desktop 和 Python 3.12；`bootstrap.py` 目前下载 macOS arm64 的 Node，Windows/Linux 自动初始化尚未验证。
+本地工具链已验证 macOS Apple Silicon。准备 Docker Desktop 和 Python 3.13；`bootstrap.py` 目前下载 macOS arm64 的 Node，Windows/Linux 自动初始化尚未验证。
 
-检查脚本顶部 `BOOTSTRAP_PYTHON`，默认 `/opt/homebrew/bin/python3.12`。项目使用自己的 `.tools`、`.venv` 和锁文件，不需要全局升级 Node/pnpm。
+检查脚本顶部 `BOOTSTRAP_PYTHON`，默认 `/opt/homebrew/bin/python3.13`。项目使用自己的 `.tools`、`.venv` 和锁文件，不需要全局升级 Node/pnpm。
 
 ## 初始化
 
 ```bash
 git clone https://github.com/JingleiCui/ScholarShip.git
 cd ScholarShip
-python3.12 bootstrap.py
+python3.13 bootstrap.py
 .venv/bin/python dev.py
 ```
 

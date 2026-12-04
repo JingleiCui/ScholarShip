@@ -29,6 +29,12 @@ class OpenAIChat:
             body["response_format"] = {"type": "json_object"}
         return WireRequest("/chat/completions", body)
 
+    def prepare_tools(self, spec, definition, **kwargs):
+        return _openai_tools(self, spec, definition, **kwargs)
+
+    def read_decision(self, data):
+        return _openai_decision(self, data)
+
     def read(self, data, **unused):
         try:
             choice = data["choices"][0]
@@ -87,6 +93,12 @@ class OllamaChat:
         elif structured and spec.json_mode:
             body["format"] = "json"
         return WireRequest("/api/chat", body)
+
+    def prepare_tools(self, spec, definition, **kwargs):
+        return _ollama_tools(self, spec, definition, **kwargs)
+
+    def read_decision(self, data):
+        return _ollama_decision(self, data)
 
     def read(self, data, **unused):
         if (
@@ -219,3 +231,44 @@ for _name, _adapter in {
     "rerank": Rerank(),
 }.items():
     register_protocol(_name, _adapter)
+
+
+def _openai_tools(self, spec, definition, *, messages, tools, schema=None, max_output=2048):
+    wire = self.prepare(
+        spec, definition, messages=messages, structured=bool(schema), schema=schema, max_output=max_output
+    )
+    if tools:
+        wire.body["tools"] = [{"type": "function", "function": t} for t in tools]
+    return wire
+
+
+def _ollama_tools(self, spec, definition, *, messages, tools, schema=None, max_output=2048):
+    wire = self.prepare(
+        spec, definition, messages=messages, structured=bool(schema), schema=schema, max_output=max_output
+    )
+    for message in wire.body["messages"]:
+        for call in message.get("tool_calls", []):
+            arguments = call.get("function", {}).get("arguments")
+            if isinstance(arguments, str):
+                import json
+
+                call["function"]["arguments"] = json.loads(arguments)
+    if tools:
+        wire.body["tools"] = [{"type": "function", "function": t} for t in tools]
+    return wire
+
+
+def _openai_decision(self, data):
+    choices = data.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise ContractError("invalid_agent_response")
+    choice = choices[0]
+    if choice.get("finish_reason") not in {"stop", "tool_calls"}:
+        raise ContractError("incomplete_agent_response")
+    return choice.get("message", {})
+
+
+def _ollama_decision(self, data):
+    if data.get("done") is not True or data.get("done_reason") not in {None, "stop"}:
+        raise ContractError("incomplete_agent_response")
+    return data.get("message", {})

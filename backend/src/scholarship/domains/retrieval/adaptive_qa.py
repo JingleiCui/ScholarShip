@@ -11,9 +11,9 @@ import sqlalchemy as sa
 from scholarship.adapters.providers import Evidence, ContractError
 from scholarship.config import settings
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.indexing import hybrid, call_step, finish_call, block_rows
+from scholarship.domains.retrieval.indexing import hybrid, call_step, finish_call, block_rows
 from scholarship.domains.offline_workflow import validate_selected, persist_answer
-from scholarship.domains.retrieval_quality import substantive, query_plan, FACETS
+from scholarship.domains.retrieval.quality import substantive, query_plan, FACETS
 from scholarship.domains.runs import emit
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
@@ -172,7 +172,7 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
 
     def plan(state):
         event("正在拆解研究问题，规划跨语言检索与原文章节阅读。")
-        from scholarship.domains.structured_retrieval import author_evidence, table_comparison_evidence
+        from scholarship.domains.retrieval.structured import author_evidence, table_comparison_evidence
 
         structured = author_evidence(owner, project, scope, question) or table_comparison_evidence(
             owner, project, scope, question

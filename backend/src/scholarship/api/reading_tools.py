@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from scholarship.api.auth import Identity, identity
 from scholarship.api.offline import demo_actor
 from scholarship.api.studio import segments
-from scholarship.domains.retrieval_profile import digest, canonical
+from scholarship.domains.retrieval.profile import digest, canonical
 from scholarship.domains.studio.translation import PROTECTED
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T

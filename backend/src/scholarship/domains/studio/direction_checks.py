@@ -5,7 +5,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from scholarship.adapters.providers import ContractError
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.retrieval_profile import canonical, lexical
+from scholarship.domains.retrieval.profile import canonical, lexical
 from scholarship.domains.studio.discovery import search
 from scholarship.domains.studio.artifacts import publish
 from scholarship.infrastructure.database import tenant_transaction

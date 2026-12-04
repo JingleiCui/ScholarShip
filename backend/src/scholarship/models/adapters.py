@@ -109,6 +109,38 @@ class ProviderClient:
             raise ContractError("empty_chat_response")
         return content, d, elapsed
 
+    def decide(self, messages, tools, schema=None):
+        if (
+            self.role != "chat"
+            or not 1 <= len(messages) <= 24
+            or len(json.dumps(messages, ensure_ascii=False).encode()) > 48000
+        ):
+            raise ContractError("agent_context_limit")
+        if len(tools) > 12 or any(not isinstance(t, dict) for t in tools):
+            raise ContractError("agent_tool_limit")
+        if not hasattr(self.protocol, "prepare_tools"):
+            raise ContractError("native_tool_protocol_unavailable")
+        wire = self.protocol.prepare_tools(
+            self.spec, self.definition, messages=messages, tools=tools, schema=schema, max_output=self.max_output
+        )
+        data, elapsed = self.request(wire.path, wire.body)
+        message = self.protocol.read_decision(data)
+        calls = []
+        for i, call in enumerate(message.get("tool_calls") or []):
+            f = call.get("function", {})
+            arguments = f.get("arguments", {})
+            if isinstance(arguments, str):
+                try:
+                    arguments = json.loads(arguments)
+                except ValueError:
+                    raise ContractError("invalid_tool_arguments") from None
+            if not isinstance(arguments, dict) or f.get("name") not in {t["name"] for t in tools}:
+                raise ContractError("unoffered_tool_call")
+            calls.append({"id": str(call.get("id") or f"call_{i}"), "name": f["name"], "arguments": arguments})
+        if len(calls) > 2:
+            raise ContractError("too_many_tool_calls")
+        return self.result({"content": message.get("content") or "", "tool_calls": calls}, data, elapsed)
+
     def generate(self, messages, *, structured=False):
         text, d, elapsed = self._chat(messages, structured=structured)
         return self.result(text, d, elapsed)

@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.retrieval_profile import digest
+from scholarship.domains.retrieval.profile import digest
 from scholarship.adapters.providers import ContractError
 
 
@@ -171,7 +171,7 @@ def author_evidence(owner, project, scope, question):
 
 def table_evidence(owner, project, scope, question):
     """Supplement dense chunks with intact, bounded native tables; never relabel as vectors."""
-    from scholarship.domains.retrieval_profile import lexical
+    from scholarship.domains.retrieval.profile import lexical
 
     terms = set(lexical(question).split())
     result = []

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import Research from './Research';
+import Research from './features/research/Research';
 import DocumentWorkbench from './DocumentWorkbench';
 import DocumentProgress from './DocumentProgress';
 import { api, errorMessage } from './researchApi';

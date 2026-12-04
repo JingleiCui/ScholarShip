@@ -1,0 +1,5 @@
+{
+  "tag": "python:3.13.18-slim-bookworm",
+  "manifest_digest": "sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3",
+  "source": "Docker Hub registry manifest verified; container execution pending"
+}

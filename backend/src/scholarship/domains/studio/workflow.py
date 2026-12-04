@@ -10,7 +10,7 @@ from scholarship.adapters.providers import ContractError
 from scholarship.domains.deep_parse import version_scope
 from scholarship.domains.offline_workflow import enqueue
 from scholarship.domains.research import project_selection
-from scholarship.domains.retrieval_profile import digest, canonical
+from scholarship.domains.retrieval.profile import digest, canonical
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 from scholarship.models.configuration import restore_snapshot
@@ -164,6 +164,9 @@ def execute(owner, project, run):
         if job["result_json"]:
             return job["result_json"]
     operation = job["config_json"]["operation"]
+    if operation == "agent_research":
+        from scholarship.agent.runtime import execute as execute_agent
+        return execute_agent(owner, project, run)
     inputs = job["input_json"]["arguments"]
     if operation == "prepare_chat":
         from scholarship.domains.chat_preparation import execute_preparation

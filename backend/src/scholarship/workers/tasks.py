@@ -46,6 +46,7 @@ def graph_probe(run_id):
 @app.task(name="scholarship.dispatch")
 def dispatch():
     with engine().begin() as conn:
+        conn.execute(sa.text("SELECT agent_workbench.expire_waits()"))
         rows = conn.execute(sa.text("SELECT * FROM scholar.claim_outbox_v2(10)")).mappings().all()
     for row in rows:
         # A failed send leaves the claim to expire; a successful but unrecorded send

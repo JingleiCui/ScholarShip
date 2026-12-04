@@ -14,7 +14,7 @@ from pypdf import PdfReader
 from qdrant_client import models as m
 
 from scholarship.adapters.providers import Evidence, ContractError
-from scholarship.domains.retrieval_profile import lexical
+from scholarship.domains.retrieval.profile import lexical
 from scholarship.infrastructure.health import qdrant_client
 from scholarship.models.live import serialize
 

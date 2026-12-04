@@ -8,7 +8,7 @@ from scholarship.adapters.providers import ContractError
 from scholarship.api.library import stored_file
 from scholarship.domains.deep_parse import version_scope
 from scholarship.domains.mineru_native import map_box, geometry
-from scholarship.domains.retrieval_profile import canonical, digest
+from scholarship.domains.retrieval.profile import canonical, digest
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 

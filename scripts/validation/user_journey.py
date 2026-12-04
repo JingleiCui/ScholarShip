@@ -9,7 +9,7 @@ import httpx
 import sqlalchemy as sa
 
 # USER CONFIGURATION — edit here and Run in PyCharm.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 API = "http://127.0.0.1:18080/api/v1"
 USERNAME = "researcher"
 PASSWORD_FIELD = "INITIAL_USER_PASSWORD"

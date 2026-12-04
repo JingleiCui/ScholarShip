@@ -30,6 +30,7 @@ export default function TaskEvents({ run, initiallyOpen = false }: { run: string
       'queued',
       'running',
       'progress',
+      'agent.plan', 'agent.node', 'agent.artifact', 'agent.replan', 'agent.waiting',
       'succeeded',
       'failed',
       'cancelled',

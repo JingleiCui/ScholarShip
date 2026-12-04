@@ -214,3 +214,14 @@ VISION_MODEL_BINDINGS = [
     ("chatanywhere", "gpt-4o-mini"),
     ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
 ]
+
+# 综合科研工作台：根预算覆盖规划、子任务、修正、摘要和失败请求。
+AGENT_WORKBENCH_POLICY = {
+    "revision": "research-harness-v1",
+    "ordinary": {"model_limit": 12, "tool_limit": 24, "node_limit": 12, "seconds": 600},
+    "research": {"model_limit": 64, "tool_limit": 120, "node_limit": 40, "seconds": 1800},
+    "max_sources": 20, "queued_global": 100, "queued_per_owner": 50,
+    "node_rounds": 4, "repair_rounds": 1, "human_wait_hours": 24,
+    "context_bytes": 36000, "recent_turns": 4, "memory_bytes": 3000,
+    "model_concurrency": 1, "tool_concurrency": 2,
+}

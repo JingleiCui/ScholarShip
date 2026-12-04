@@ -8,8 +8,8 @@ import zipfile
 import sqlalchemy as sa
 from scholarship.adapters.providers import ContractError
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.structured_retrieval import ordered_authors
-from scholarship.domains.retrieval_profile import canonical
+from scholarship.domains.retrieval.structured import ordered_authors
+from scholarship.domains.retrieval.profile import canonical
 from scholarship.domains.studio.artifacts import publish, write_member
 from scholarship.domains.studio.anchors import source_map, locate
 from scholarship.infrastructure.database import tenant_transaction

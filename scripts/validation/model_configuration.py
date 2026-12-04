@@ -8,7 +8,7 @@ import sys
 from scholarship.models.configuration import configuration_status
 
 # USER CONFIGURATION: no model requests or downloads.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 RUN_TESTS = False
 TEST_PATH = "backend/tests/test_model_configuration.py"
 REPORT = ROOT / "var/reports/models-status.json"

@@ -1,4 +1,14 @@
 const messages: Record<string, string> = {
+  source_parse_not_ready: '所选文献尚未完成解析，请先到文献库完成解析后再研究。',
+  source_outside_project: '所选资料不属于当前研究空间，请重新选择文献。',
+  session_revision_conflict: '这项研究已有更新，请重新打开最新记录后继续。',
+  research_queue_full: '当前研究任务较多，请等待已有任务完成后再提交。',
+  research_task_not_found: '未找到这项研究，请返回工作台选择已有记录。',
+  research_run_not_found: '未找到这项研究，请返回工作台选择已有记录。',
+  finish_or_cancel_active_research_first: '研究尚在执行，请等待完成或取消后，再提交修改要求。',
+  research_wait_expired: '本次等待已超时，请通过反馈生成新版本。',
+  memory_revision_conflict: '同名偏好已存在或已更新，请核对已有偏好；需要替换时先撤回旧内容。',
+
   local_provider_required: '当前角色未选择本地模型，请在模型配置中切换本地预设。',
   local_admission_closed: '本地任务准入未通过，请核对任务配置和服务状态。',
   local_binding_changed: '模型配置已变化，请新建任务；原任务和回执保留。',

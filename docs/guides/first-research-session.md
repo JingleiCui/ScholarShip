@@ -23,7 +23,7 @@
 
 打开 <http://127.0.0.1:15173>，账号为 `researcher`，密码取自本地 `.env` 的 `INITIAL_USER_PASSWORD`。若页面已经运行，直接打开，不要再启动一套 Worker 或 Beat。
 
-首次克隆需要先按照[安装指南](getting-started.md)配置 `bootstrap.py` 顶部的 Python 路径，运行 `python3.12 bootstrap.py`。不要用空模板覆盖已有 `.env`。新克隆不包含开发者的文献、成果或模型额度。
+首次克隆需要先按照[安装指南](getting-started.md)配置 `bootstrap.py` 顶部的 Python 路径，运行 `python3.13 bootstrap.py`。不要用空模板覆盖已有 `.env`。新克隆不包含开发者的文献、成果或模型额度。
 
 ## 2. 为课题创建研究空间
 

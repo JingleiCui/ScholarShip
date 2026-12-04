@@ -6,7 +6,7 @@ import math
 import httpx
 
 from scholarship.adapters.providers import Embeddings, Reranker, Answerer
-from scholarship.domains.retrieval_profile import lexical
+from scholarship.domains.retrieval.profile import lexical
 
 
 def vector(text):

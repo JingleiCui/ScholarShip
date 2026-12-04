@@ -4,7 +4,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from scholarship.adapters.providers import ContractError, ExternalDisabled
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.indexing import build_index, snapshot
+from scholarship.domains.retrieval.indexing import build_index, snapshot
 from scholarship.domains.offline_workflow import enqueue, qa_graph
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
@@ -83,8 +83,8 @@ def enqueue_research(
                 raise ContractError("ready_native_parse_required")
             parses.append({"version_id": str(vid), "parse_id": str(p)})
         if kind == "research_build":
-            from scholarship.domains.indexing import block_rows
-            from scholarship.domains.retrieval_quality import index_chunks
+            from scholarship.domains.retrieval.indexing import block_rows
+            from scholarship.domains.retrieval.quality import index_chunks
 
             needed = 0
             for source in parses:

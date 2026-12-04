@@ -8,10 +8,10 @@ from qdrant_client import models as m
 
 from scholarship.adapters.providers import ContractError
 from scholarship.adapters.synthetic import adapters
-from scholarship.domains.retrieval_quality import index_chunks
+from scholarship.domains.retrieval.quality import index_chunks
 from scholarship.domains.billing import OfflineExecutor
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.retrieval_profile import PROFILE, PROFILE_KEY, PROFILE_HASH, canonical, digest, lexical
+from scholarship.domains.retrieval.profile import PROFILE, PROFILE_KEY, PROFILE_HASH, canonical, digest, lexical
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.health import qdrant_client
 from scholarship.infrastructure.schema import tables as T
@@ -666,7 +666,7 @@ def hybrid(owner, project, scope, question, query_vector, *, substantive_only=Fa
                 )
                 for c in rows:
                     if substantive_only:
-                        from scholarship.domains.retrieval_quality import substantive
+                        from scholarship.domains.retrieval.quality import substantive
 
                         if not substantive(c["canonical_text"], c["block_kind"]):
                             continue

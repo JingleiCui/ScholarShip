@@ -7,3 +7,14 @@ GPT Image 用于 UI 概念探索，提示词和历史方案保存在 docs/design
 核心提示与政策随代码版本化：证据问答限制来源与引用菜单；翻译保留本地字面量并缓存片段；写作先汇总来源笔记再生成草稿；后续检索不以未找到证明未解决；图表和拓扑使用受控模板。相关实现位于 backend/src/scholarship/domains/ 和 models/。
 
 提交问题或改进时，请说明 AI 辅助部分和实际验证方式。不要因为代码能运行就认定科研结论正确，也不要在公开报告中提交密钥、私有文档或完整敏感回执。
+
+## 开发接手索引
+
+| 查找内容 | 项目入口 | 用法 |
+| --- | --- | --- |
+| 产品与用户流程 | [first-research-session.md](../guides/first-research-session.md) | 从文献导入到研究产物，以实际来源和验证范围解释结果。 |
+| 系统架构 | [architecture-current.md](../engineering/architecture-current.md) | 从领域模块、模型适配和存储边界定位改动。 |
+| 目录与实现入口 | [code-walkthrough.md](../engineering/code-walkthrough.md) | 沿用户操作查后端、前端、后台任务与对应验证入口。 |
+| 验收与交接 | [capabilities.md](../guides/capabilities.md) | 核对能力边界、任务对应的阶段报告、当前差异和最近验证。运行服务前读运行手册，外部调用沿用现有授权。 |
+
+接续开发时在现有任务或阶段记录中标明行为目标、相关入口、实跑结果和下一步。重构先固定旧行为，再用相同样例核对改动。

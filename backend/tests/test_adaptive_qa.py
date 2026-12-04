@@ -5,9 +5,9 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 import sqlalchemy as sa
-from scholarship.domains.adaptive_qa import run_graph, clipped
+from scholarship.domains.retrieval.adaptive_qa import run_graph, clipped
 from scholarship.domains.research import enqueue_research, project_selection
-from scholarship.domains.retrieval_quality import query_plan, index_chunks
+from scholarship.domains.retrieval.quality import query_plan, index_chunks
 from scholarship.domains.studio.document_engine import text_blocks
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T

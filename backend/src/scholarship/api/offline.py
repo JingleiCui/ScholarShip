@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field
 import sqlalchemy as sa
 from scholarship.api.auth import Identity, identity, mutation_identity
 from scholarship.domains.offline_workflow import enqueue
-from scholarship.domains.deep_parse import version_scope
 from scholarship.adapters.providers import ContractError
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
@@ -79,43 +78,9 @@ def documents(project_id: UUID, user: Identity = Depends(identity)):
 
 @router.get("/evidence/{evidence_id}")
 def evidence(evidence_id: UUID, user: Identity = Depends(identity)):
-    with tenant_transaction(user.user_id) as conn:
-        e = (
-            conn.execute(sa.select(T["evidence_items"]).where(T["evidence_items"].c.id == evidence_id))
-            .mappings()
-            .first()
-        )
-        if not e or e["evidence_kind"] != "block":
-            raise HTTPException(404, "evidence_not_found")
-        b = (
-            conn.execute(
-                sa.select(T["document_blocks"], T["document_pages"].c.page_no)
-                .join(T["document_pages"], T["document_pages"].c.id == T["document_blocks"].c.page_id)
-                .where(T["document_blocks"].c.id == e["block_id"])
-            )
-            .mappings()
-            .one()
-        )
-        parse = (
-            conn.execute(sa.select(T["document_parses"]).where(T["document_parses"].c.id == b["parse_id"]))
-            .mappings()
-            .one()
-        )
-        v = version_scope(conn, parse["version_id"])
-        if b["canonical_text"][e["char_start"] : e["char_end"]] != e["quote_text"]:
-            raise HTTPException(409, "evidence_integrity_error")
-        return {
-            "quote": e["quote_text"],
-            "text": b["canonical_text"],
-            "start": e["char_start"],
-            "end": e["char_end"],
-            "page": b["page_no"],
-            "bbox": b["bbox"],
-            "parse_id": parse["id"],
-            "version_id": v["id"],
-            "synthetic": parse["parser_name"] == "synthetic-deep",
-            "original_pdf_available": not v["metadata_json"].get("synthetic", False),
-        }
+    from scholarship.domains.research.repository import evidence as load_evidence
+
+    return load_evidence(evidence_id, user.user_id)
 
 
 @router.get("/projects/{project_id}/runs")

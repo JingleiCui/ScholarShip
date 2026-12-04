@@ -94,7 +94,7 @@ def issue(proposal):
         or len(proposal["allowed_parse_ids"]) != 1
     ):
         raise ValueError("proposal_scope_changed")
-    from scholarship.domains.retrieval_profile import canonical, digest
+    from scholarship.domains.retrieval.profile import canonical, digest
 
     if not APPROVED_PROPOSAL_SHA256 or digest(canonical(proposal)) != APPROVED_PROPOSAL_SHA256:
         raise PermissionError("approved_proposal_hash_mismatch")

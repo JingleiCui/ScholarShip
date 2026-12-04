@@ -3,7 +3,7 @@
 </p>
 <p align="center"><strong>学海无涯，AI作舟。</strong></p>
 <p align="center">
-  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.12" />
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python 3.13" />
   <img src="https://img.shields.io/badge/TypeScript-7.0-3178C6?logo=typescript&logoColor=white" alt="TypeScript 7.0" />
   <img src="https://img.shields.io/badge/React-19.3-149ECA?logo=react&logoColor=white" alt="React 19.3" />
   <img src="https://img.shields.io/badge/FastAPI-0.162.5-009688?logo=fastapi&logoColor=white" alt="FastAPI 0.162.5" />
@@ -28,6 +28,12 @@
 按使用顺序展示一次：**新建空间 → 导入 PDF → 本地解析 → 索引与提问 → 引用核对 → 双语阅读 → 文献发现与图谱 → 写作 → 绘图与导出 → 成果回看**。全部等待、调试和重复切换已剪除，保留关键操作和完成结果。
 
 视频为真实页面录制，1920×1080、25 fps，带中文步骤字幕。新建问答与写作使用明确标记的模拟模式，真实回答与译文为历史成果回看；未新增云端推理、OCR 或全文上传。Crossref 检索只发送公开查询词。
+
+## 综合科研工作台
+
+新增顶部「研究工作台」：选择最多 20 篇已解析论文，提交研究目标与约束，查看主管计划、研究员阅读、方案设计及审阅过程。成果可导出并按反馈生成新版本；原有问答继续可用。
+
+实现细节与未完成的质量、容量验收见[工作台实现说明](docs/agent/implementation.md)。当前检查使用测试替身，不宣称已取得新的真实科研成功率。历史演示视频尚未包含该工作台。
 
 <a id="features"></a>
 ## 核心能力
@@ -72,21 +78,21 @@ LangGraph 按 **检索 → 重排 → 回答 → 发布** 四个节点执行。�
 
 ### 1. 准备环境
 
-已验证的开发环境为 **macOS Apple Silicon、Python 3.12 和 Docker Desktop**。先启动 Docker Desktop。初始化脚本准备项目专用的 Python、Node 与 pnpm 工具链；Windows / Linux 自动初始化尚未验证，其他运行方式见[部署说明](docs/guides/deployment.md)。
+已验证的开发环境为 **macOS Apple Silicon、Python 3.13 和 Docker Desktop**。先启动 Docker Desktop。初始化脚本准备项目专用的 Python、Node 与 pnpm 工具链；Windows / Linux 自动初始化尚未验证，其他运行方式见[部署说明](docs/guides/deployment.md)。
 
 ```bash
 git clone https://github.com/JingleiCui/ScholarShip.git
 cd ScholarShip
-python3.12 --version
+python3.13 --version
 docker compose version
 ```
 
 ### 2. 初始化
 
-将 `bootstrap.py` 顶部的 `BOOTSTRAP_PYTHON` 设为本机 Python 3.12 路径（可用 `command -v python3.12` 查看），然后运行：
+将 `bootstrap.py` 顶部的 `BOOTSTRAP_PYTHON` 设为本机 Python 3.13 路径（可用 `command -v python3.13` 查看），然后运行：
 
 ```bash
-python3.12 bootstrap.py
+python3.13 bootstrap.py
 ```
 
 初始化会生成 `.env` 和初始账号、准备基础容器并执行数据库迁移。已有配置与数据会保留。**首次运行不要预先复制空的 `.env.example`，已有 `.env` 不要用模板覆盖。** 首次使用保留 `EXTERNAL_SERVICES_ENABLED=false`，无需模型 Key。

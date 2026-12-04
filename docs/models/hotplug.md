@@ -24,7 +24,7 @@
 | 新增 `models/routing.py` | 统一按实际使用角色检查 local/cloud/auto 模式、当前文件开关和全局开关；合成模型不能进入真实通道 |
 | `models/adapters.py` | 构建客户端时使用同一份目录决定能力、协议、参数绑定和回执身份，避免一次调用混用不同配置版本 |
 | `models/production.py` | 同一网关支持本地/云端/混合角色；本地无 Key 时不强制 Bearer；发出请求前再次检查权限与绑定；保留 DB 原子准入、幂等、unknown 不重发、连接池关闭和真实回执 |
-| `domains/research.py`、`domains/studio/workflow.py` | 预检只检查本次实际使用的角色；业务不增加供应商分支 |
+| `domains/research/service.py`、`domains/studio/workflow.py` | 预检只检查本次实际使用的角色；业务不增加供应商分支 |
 | `models/configuration.py`、`api/model_configuration.py` | 状态返回全部可选模型、部署类型、热更新边界；重建判断包含 embedding 端点/协议/输入策略变化 |
 | `local_models_doctor.py` | 更新真实执行入口说明，仍不把服务配置视为就绪 |
 | `backend/tests/test_model_hotplug.py` 等 | 配置热切换、同元数据修改、本地兼容协议、混合/受限模式、权限撤销、本地 DB 准入及 profile 回归 |

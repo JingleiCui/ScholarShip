@@ -5,7 +5,7 @@ import sqlalchemy as sa
 from test_offline_business import case as case, enqueue
 from test_live_business import source as pdf_source, bundle
 from scholarship.domains.mineru_native import import_native
-from scholarship.domains.retrieval_profile import digest
+from scholarship.domains.retrieval.profile import digest
 from scholarship.domains.studio.figures import describe, source
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T

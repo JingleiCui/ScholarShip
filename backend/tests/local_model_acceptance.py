@@ -94,7 +94,7 @@ def test_actual_full_http_queue_journey(database, monkeypatch):
             else:
                 raise RuntimeError("isolated_application_not_ready")
             subprocess.run(
-                [sys.executable, "verify_local_journey.py"],
+                [sys.executable, "scripts/validation/local_journey.py"],
                 cwd=PROJECT_ROOT,
                 stdout=log,
                 stderr=log,

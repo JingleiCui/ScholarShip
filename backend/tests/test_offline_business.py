@@ -15,9 +15,9 @@ from sqlalchemy.exc import DBAPIError
 from scholarship.adapters.providers import ContractError
 from scholarship.adapters.synthetic import vector
 from scholarship.domains.deep_parse import import_synthetic, fixture_bundle
-from scholarship.domains.indexing import build_index, snapshot, hybrid
+from scholarship.domains.retrieval.indexing import build_index, snapshot, hybrid
 from scholarship.domains.offline_workflow import demo_versions, enqueue as schedule, qa_graph, DEMO_DOCS
-from scholarship.domains.retrieval_profile import chunks, PROFILE, lexical
+from scholarship.domains.retrieval.profile import chunks, PROFILE, lexical
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.health import qdrant_client
 from scholarship.infrastructure.schema import tables as T
@@ -354,7 +354,7 @@ def test_real_pdf_bytes_and_page_reference_preserved(case, signed_client):
     from pypdf import PdfReader
     from scholarship.config import settings
     from scholarship.domains.deep_parse import persist_file
-    from scholarship.domains.retrieval_profile import digest
+    from scholarship.domains.retrieval.profile import digest
 
     source = Path("/Users/cuijinglei/Documents/homework/比赛/科研小助手/pdf/1607.06450v1.pdf")
     if not source.exists():

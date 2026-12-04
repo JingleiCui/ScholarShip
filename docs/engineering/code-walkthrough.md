@@ -8,9 +8,9 @@
 |---|---|---|
 | 0–5 分钟 | [main.tsx](../../frontend/src/main.tsx)、[Research.tsx](../../frontend/src/Research.tsx) | 页面入口在哪，前端发出什么请求？ |
 | 5–10 分钟 | [api/research.py](../../backend/src/scholarship/api/research.py) | 身份、请求类型、幂等键怎样进入领域层？ |
-| 10–15 分钟 | [domains/research.py](../../backend/src/scholarship/domains/research.py) | 来源和模型在何时固定？ |
+| 10–15 分钟 | [domains/research/service.py](../../backend/src/scholarship/domains/research/service.py) | 来源和模型在何时固定？ |
 | 15–23 分钟 | [offline_workflow.py](../../backend/src/scholarship/domains/offline_workflow.py) 的 qa_graph | 四个节点分别读写哪些状态？ |
-| 23–30 分钟 | [indexing.py](../../backend/src/scholarship/domains/indexing.py)、[gateway.py](../../backend/src/scholarship/models/gateway.py) | 检索边界在哪里，业务怎样调用模型？ |
+| 23–30 分钟 | [indexing.py](../../backend/src/scholarship/domains/retrieval/indexing.py)、[gateway.py](../../backend/src/scholarship/models/gateway.py) | 检索边界在哪里，业务怎样调用模型？ |
 
 完成后在纸上画出 UI → API → PG/outbox → worker → graph → gateway/Qdrant → evidence → UI。能标清网络和数据库交界，才进入细节。
 
@@ -20,7 +20,7 @@
 
 从 `frontend/src/researchApi.ts::api` 看公共请求封装、CSRF 与错误翻译，再看 `Research.tsx` 的索引／问答提交。请求的 UUID 应来自服务端文献列表；不能把 paper_id 当成 version_id。
 
-读 `api/research.py::ResearchRequest/submit`：mode 默认 offline_acceptance；版本数 1–8；问题长度上限 1000；云端关闭转 409。随后读 `domains/research.py::enqueue_research`：解析就绪、模型配置、索引 snapshot、parent_run_id 的范围比较。
+读 `api/research.py::ResearchRequest/submit`：mode 默认 offline_acceptance；版本数 1–8；问题长度上限 1000；云端关闭转 409。随后读 `domains/research/service.py::enqueue_research`：解析就绪、模型配置、索引 snapshot、parent_run_id 的范围比较。
 
 关键状态：`runs.input_json` 保存输入，`config_json` 保存固定执行配置，`input_scope_json` 保存索引世代，`task_outbox` 保存投递意图。练习：解释“用户切换模型后，队列里昨天的任务使用哪个配置”。答案必须指向 `restore_snapshot`，而非猜测读取当前配置。
 
@@ -46,7 +46,7 @@
 
 ### 单元 4：索引与证据（35 分钟）
 
-读 `retrieval_profile.py::chunks/lexical`；注意长度按 UTF-8 bytes，中文双字词与希腊字符别名。再读 `indexing.py::build_index`：首条回执探测维度、profile 登记、每批 10 个切片、写入与完整回读核验、活动指针切换。
+读 `retrieval/profile.py::chunks/lexical`；注意长度按 UTF-8 bytes，中文双字词与希腊字符别名。再读 `retrieval/indexing.py::build_index`：首条回执探测维度、profile 登记、每批 10 个切片、写入与完整回读核验、活动指针切换。
 
 读 `hybrid` 的过滤字段与 RRF；它每来源分别召回，再轮转合并，不能概括成“全库一次 topK”。复核候选的内容哈希和原文 slice 是避免索引漂移的关键。
 
@@ -101,7 +101,7 @@
 
 ## 本批新增功能怎么读
 
-从 `api/library_tools.py` 看新空间、归档和文本比较，再读 `domains/document_identity.py` 的词组指纹；注意候选不是自动合并。对应真实操作复验为根目录 `verify_completion.py`，配置在顶部，使用独立空间。
+从 `api/library_tools.py` 看新空间、归档和文本比较，再读 `domains/document_identity.py` 的词组指纹；注意候选不是自动合并。对应真实操作复验为`scripts/validation/feature_completion.py`，配置在顶部，使用独立空间。
 
 翻译先看 `api/studio.py::TextSelection`，跟到 `translation_parts.py::prepare` 对块与字符范围的验证，再读 `api/reading_tools.py::revise`。这里应能解释：选词的 UTF-16 浏览器偏移如何换成字符计数，为什么修订时要传旧文本哈希，为什么不改原模型回执。
 

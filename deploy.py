@@ -2,6 +2,8 @@
 
 import argparse
 import fcntl
+import socket
+import subprocess
 from pathlib import Path
 
 from bootstrap import compose_args, run, tool_env
@@ -21,6 +23,12 @@ def main():
     if action in {"up", "build"}:
         check_storage()
     if action == "up":
+        web = subprocess.run(compose_args("--profile", "app", "ps", "--status", "running", "-q", "web"),
+                             env=env, check=True, capture_output=True, timeout=15)
+        if not web.stdout.strip():
+            with socket.socket() as listener:
+                if listener.connect_ex(("127.0.0.1", 18081)) == 0:
+                    raise SystemExit("ScholarShip 容器网关端口 18081 已被其他进程使用。")
         for name in ["api", "worker", "beat"]:
             path = ROOT / f"var/locks/{name}.lock"
             if path.exists():

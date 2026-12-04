@@ -54,7 +54,7 @@ sequenceDiagram
   A-->>U: 结果与证据定位
 ```
 
-入口为 `api/research.py::ask`，领域入口为 `domains/research.py::enqueue_research`。它检查 1–8 个版本、项目归属、ready 结构解析与执行方式；真实调用还检查供应商／角色策略。随后固定 `config_json`、`input_scope_json` 与解析／索引范围。
+入口为 `api/research.py::ask`，领域入口为 `domains/research/service.py::enqueue_research`。它检查 1–8 个版本、项目归属、ready 结构解析与执行方式；真实调用还检查供应商／角色策略。随后固定 `config_json`、`input_scope_json` 与解析／索引范围。
 
 `enqueue(..., dispatch=False)` 先登记基础任务，再在后续事务中加配置与 outbox；后一个事务确保配置就绪与可投递意图共同提交。不能笼统说所有入口从头到尾只有一个数据库事务：中间崩溃可能留下尚未投递的基础记录，同幂等键重试可继续配置阶段。探针等入口则在同一事务直接建任务和 outbox。
 
@@ -107,13 +107,13 @@ flowchart LR
 
 ## 5. RAG 与确定性工具
 
-`retrieval_profile.py::chunks` 采用 Unicode 字符边界上的 UTF-8 字节预算，保留原文 slice；字段名虽有 token，当前默认 600/900/80 的含义由 `utf8-bytes-v1` 决定，**不能写成模型 tokenizer 的 600 token**。超长表格、公式、代码有明确保留／跳过策略，不自动把原文压缩成伪引文。
+`retrieval/profile.py::chunks` 采用 Unicode 字符边界上的 UTF-8 字节预算，保留原文 slice；字段名虽有 token，当前默认 600/900/80 的含义由 `utf8-bytes-v1` 决定，**不能写成模型 tokenizer 的 600 token**。超长表格、公式、代码有明确保留／跳过策略，不自动把原文压缩成伪引文。
 
-`indexing.py::hybrid` 对每个来源分别召回 dense 40 与 BM25 40，应用侧以 `1/(60+rank+1)` 做 RRF 累加。随后按来源轮转选最多 20 个重排候选，减少单篇挤占；rerank 最多保留 8 条证据。RRF 合并名次而非直接相加不同比例的分数；它不是学习到的最优融合权重。
+`retrieval/indexing.py::hybrid` 对每个来源分别召回 dense 40 与 BM25 40，应用侧以 `1/(60+rank+1)` 做 RRF 累加。随后按来源轮转选最多 20 个重排候选，减少单篇挤占；rerank 最多保留 8 条证据。RRF 合并名次而非直接相加不同比例的分数；它不是学习到的最优融合权重。
 
 回答用证据 ID／quote menu 约束，适配器检查未知 ID、引用偏移、Unicode／LaTeX 等；发布前再次验证来源范围。没有证据时直接拒答。存在引文只证明“可以找到那段文字”，不能证明模型的推理和比较基准正确。
 
-`structured_retrieval.py` 与 `table_calculation.py` 对适合结构工具的问题提取作者顺序、表格目标列与比较基准，用 Decimal 计算差值；命中时绕过相应生成环节并保留工具来源。原生表词法补充也会标明它不是 embedding 点。固定案例覆盖需要与泛化准确率分开评价。
+`retrieval/structured.py` 与 `table_calculation.py` 对适合结构工具的问题提取作者顺序、表格目标列与比较基准，用 Decimal 计算差值；命中时绕过相应生成环节并保留工具来源。原生表词法补充也会标明它不是 embedding 点。固定案例覆盖需要与泛化准确率分开评价。
 
 ## 6. 模型可插拔边界与费用控制
 

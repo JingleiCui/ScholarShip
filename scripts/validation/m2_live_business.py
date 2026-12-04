@@ -8,7 +8,7 @@ import sys
 import sqlalchemy as sa
 
 # USER CONFIGURATION: edit here, then Run. No API keys or network clients.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 ACTION = "status"  # status / import / acceptance / validate; all actions are local
 REFERENCE = ROOT / "var/reports/mineru-scan-reference.json"
 RESULT = ROOT / "var/reports/mineru-scan-cloud.json"
@@ -22,7 +22,7 @@ def import_approved_artifact():
     from scholarship.infrastructure.schema import tables as T
     from scholarship.domains.deep_parse import persist_file
     from scholarship.domains.mineru_native import import_native
-    from scholarship.domains.retrieval_profile import digest
+    from scholarship.domains.retrieval.profile import digest
 
     ref = json.loads(REFERENCE.read_text())
     report = json.loads(RESULT.read_text())

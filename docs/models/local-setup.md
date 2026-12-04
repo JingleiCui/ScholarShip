@@ -22,7 +22,7 @@
 
 - `validate.py`：默认隔离回归、前端构建、依赖与密钥检查，不调用真实模型。
 - `.venv/bin/python -m pytest -q backend/tests/local_model_acceptance.py`：显式真实本地验收。临时数据库验证实际向量、回执、profile、证据引用、翻译、视觉，以及真实 HTTP/队列/重启和完整用户流程。
-- `verify_local_journey.py`：在指定本地 API 的独立验收空间中执行实际流程，避免替换历史项目的已批准索引。合成 PDF 验证已知事实；扫描论文使用既有云端 OCR zip，不重新上传。视觉结果保留未审阅状态，不将接口成功冒充科研或图结构语义验收。
+- `scripts/validation/local_journey.py`：在指定本地 API 的独立验收空间中执行实际流程，避免替换历史项目的已批准索引。合成 PDF 验证已知事实；扫描论文使用既有云端 OCR zip，不重新上传。视觉结果保留未审阅状态，不将接口成功冒充科研或图结构语义验收。
 - 生命周期测试和用户流程读取环境变量或私有 `.env` 的 `LOCAL_ACCEPTANCE_PASSWORD`，否则使用初始化密码。密码仅用于登录，不自动更新数据库账号。
 
 机器报告位于 `var/reports/local-embedding-real.json`、`local-generation-real.json`、`local-journey.json`、`local-setup.json` 和 `runtime-local.json`。报告明确标记隔离验收环境；`passed=true` 仅代表该报告列出的范围。

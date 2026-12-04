@@ -33,7 +33,7 @@ def test_actual_local_document_pipeline(database, monkeypatch, accounts):
             else:
                 raise RuntimeError("isolated_document_application_timeout")
             subprocess.run(
-                [sys.executable, "verify_document_pipeline.py"],
+                [sys.executable, "scripts/validation/document_pipeline.py"],
                 cwd=PROJECT_ROOT,
                 stdout=log,
                 stderr=log,

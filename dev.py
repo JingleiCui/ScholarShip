@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent
 MODE = "all"  # all / api / worker / beat / frontend
 API_HOST = "127.0.0.1"
 API_PORT = 18080
+FRONTEND_PORT = 15173
 WORKER_CONCURRENCY = 1  # macOS solo
 POLL_SECONDS = 0.5
 
@@ -45,6 +46,12 @@ def main():
     parser.add_argument("--mode", default=MODE, choices=["all", "api", "worker", "beat", "frontend"])
     mode = parser.parse_args().mode
     from scholarship.infrastructure.health import dependency_health
+    from scholarship.config import settings
+
+    config = settings()
+    if (config.api_port, config.frontend_port) != (API_PORT, FRONTEND_PORT):
+        raise SystemExit(f"ScholarShip 固定监听端口为 API {API_PORT}、Web {FRONTEND_PORT}。"
+                         "请核对本机 .env 和 IDE 的端口覆盖。")
 
     if mode != "frontend" and not dependency_health()["ready"]:
         raise SystemExit("Infrastructure is not ready. Run doctor.py / bootstrap.py first.")
@@ -111,7 +118,7 @@ def main():
         except BlockingIOError:
             raise SystemExit(f"ScholarShip {name} is already running.")
         locks.append(handle)
-    for name, port in [("api", API_PORT), ("frontend", 15173)]:
+    for name, port in [("api", API_PORT), ("frontend", FRONTEND_PORT)]:
         if name in selected:
             with socket.socket() as sock:
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -140,7 +147,7 @@ def main():
                     start_new_session=True,
                 )
             )
-        print("ScholarShip: http://127.0.0.1:15173 · API: http://127.0.0.1:18080/docs", flush=True)
+        print(f"ScholarShip: http://127.0.0.1:{FRONTEND_PORT} · API: http://127.0.0.1:{API_PORT}/docs", flush=True)
         while all(p.poll() is None for p in processes):
             time.sleep(POLL_SECONDS)
         raise RuntimeError("A project child exited. See its output above.")

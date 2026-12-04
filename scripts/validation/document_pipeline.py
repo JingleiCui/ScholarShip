@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from scholarship.infrastructure.database import tenant_transaction
 
 # USER CONFIGURATION. Only synthetic, self-authored content goes to loopback models.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 API = "http://127.0.0.1:18080/api/v1/"
 REPORT = ROOT / "var/reports/document-pipeline-real.json"
 WORKSPACE = "本地解析与双语验收"

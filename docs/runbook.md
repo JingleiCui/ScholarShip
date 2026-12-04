@@ -43,3 +43,5 @@ PostgreSQL 的任务与 outbox 是持久依据，Redis 负责消息投递。重�
 原始 PDF、解析图片和产物存放在持久化目录，业务元数据在 PostgreSQL。备份时须同时保存数据库与文件，并核对文件清单。重建 Qdrant 索引不能替代原文备份。恢复步骤应在隔离环境演练，不能覆盖正在使用的库。
 
 使用流程见[完整手册](guides/user-manual.md)，接口定位见[接口与排错](engineering/api-and-debugging.md)。
+
+若旧本机 `.env` 仍有 `FRONTEND_PORT=15174`，改为 `FRONTEND_PORT=15173`，恢复网页的固定地址。

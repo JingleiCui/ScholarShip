@@ -15,7 +15,7 @@ from scholarship.models.adapters import ProviderClient, ProviderFailure
 from scholarship.models.runtime import ModelExecutor
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
-from scholarship.domains.indexing import build_index
+from scholarship.domains.retrieval.indexing import build_index
 from test_offline_business import case as case, prepared, enqueue
 
 

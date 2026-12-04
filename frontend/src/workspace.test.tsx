@@ -5,8 +5,8 @@ import { cloudAvailable } from './execution';
 import { selectedSpan } from './readingSelection';
 import { Tools } from './Home';
 import { resultOrigin } from './Results';
-import Research from './Research';
-import { conversationGroups } from './researchConversation';
+import Research from './features/research/Research';
+import { conversationGroups } from './features/research/researchConversation';
 const first = '00000000-0000-4000-8000-000000000001',
   second = '00000000-0000-4000-8000-000000000002';
 describe('paper conversation boundaries', () => {

@@ -14,8 +14,8 @@ from scholarship.adapters.synthetic import adapters
 from scholarship.config import settings
 from scholarship.domains.billing import OfflineExecutor
 from scholarship.domains.deep_parse import fixture_bundle, import_synthetic, persist_file, version_scope
-from scholarship.domains.indexing import finish_call, snapshot, hybrid, build_index, call_step, EVIDENCE_LIMIT
-from scholarship.domains.retrieval_profile import canonical, digest
+from scholarship.domains.retrieval.indexing import finish_call, snapshot, hybrid, build_index, call_step, EVIDENCE_LIMIT
+from scholarship.domains.retrieval.profile import canonical, digest
 from scholarship.domains.runs import emit, public_run
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
@@ -404,7 +404,7 @@ def qa_graph(owner, project, run, *, interrupt_after=None, model_gateway=None):
         question = row["input_json"].get("query_context", original_question)
         scope = row["input_scope_json"]["generations"]
     if row["config_json"].get("qa_policy", {}).get("revision") == "adaptive-evidence-v1":
-        from scholarship.domains.adaptive_qa import run_graph
+        from scholarship.domains.retrieval.adaptive_qa import run_graph
 
         return run_graph(owner, project, run, row, model_gateway, interrupt_after=interrupt_after)
     embed, rerank, answerer = adapters() if model_gateway is None else (None, None, None)
@@ -443,7 +443,7 @@ def qa_graph(owner, project, run, *, interrupt_after=None, model_gateway=None):
 
     def retrieve(state):
         if row["config_json"].get("answer_contract") == "quote-menu-v1":
-            from scholarship.domains.structured_retrieval import author_evidence
+            from scholarship.domains.retrieval.structured import author_evidence
 
             structured = author_evidence(owner, project, scope, original_question)
             if structured:
@@ -452,7 +452,7 @@ def qa_graph(owner, project, run, *, interrupt_after=None, model_gateway=None):
                     "structured": structured,
                 }
             if row["config_json"].get("structural_evidence") == "native-table-decimal-v2":
-                from scholarship.domains.structured_retrieval import table_comparison_evidence
+                from scholarship.domains.retrieval.structured import table_comparison_evidence
 
                 calculated = table_comparison_evidence(owner, project, scope, original_question)
                 if calculated:
@@ -466,7 +466,7 @@ def qa_graph(owner, project, run, *, interrupt_after=None, model_gateway=None):
         finish_call(owner, step, receipt)
         retrieval = hybrid(owner, project, scope, question, receipt["result"][0])
         if row["config_json"].get("structural_evidence") in {"native-table-v1", "native-table-decimal-v2"}:
-            from scholarship.domains.structured_retrieval import table_evidence
+            from scholarship.domains.retrieval.structured import table_evidence
 
             tables = table_evidence(owner, project, scope, question)
             if tables:

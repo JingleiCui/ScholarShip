@@ -6,7 +6,7 @@ import pytest
 from scholarship.domains.cancellation import check_cancelled, RunCancelled
 from scholarship.domains.document_identity import fingerprint, similarity
 from scholarship.domains.studio.workflow import submit
-from scholarship.domains.retrieval_profile import digest
+from scholarship.domains.retrieval.profile import digest
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 from scholarship.workers.offline import execute_offline

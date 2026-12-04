@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from scholarship.models.configuration import load_selection
 from scholarship.models.gateway import SimulatedGateway
 from scholarship.models.adapters import ProviderFailure
-from scholarship.domains.indexing import build_index, hybrid, snapshot
+from scholarship.domains.retrieval.indexing import build_index, hybrid, snapshot
 from scholarship.domains.offline_workflow import enqueue_model_qa, qa_graph
 from scholarship.adapters.providers import ContractError
 from scholarship.infrastructure.database import tenant_transaction

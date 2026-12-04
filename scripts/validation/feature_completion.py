@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from scholarship.infrastructure.database import tenant_transaction
 
 # USER CONFIGURATION — originals are opened read-only; all inference stays simulated.
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 API = "http://127.0.0.1:18080/api/v1/"
 ORIGIN = "http://127.0.0.1:15173"
 MATERIALS = Path("/Users/cuijinglei/Documents/homework/比赛/科研小助手/pdf")

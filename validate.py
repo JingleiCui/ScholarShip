@@ -105,19 +105,19 @@ def main():
                 "estimate_m2.py",
                 "scripts/check_backend.py",
                 "setup_local_models.py",
-                "verify_local_journey.py",
-                "verify_m2_live_business.py",
-                "verify_user_journey.py",
+                "scripts/validation/local_journey.py",
+                "scripts/validation/m2_live_business.py",
+                "scripts/validation/user_journey.py",
                 "approve_cloud_business.py",
                 "run_cloud_business.py",
                 "prepare_competition_corpus.py",
                 "recover_translation_receipts.py",
                 "review_official_answers.py",
-                "verify_textbook_structure.py",
-                "verify_studio_local.py",
-                "verify_completion.py",
+                "scripts/validation/textbook_structure.py",
+                "scripts/validation/studio_local.py",
+                "scripts/validation/feature_completion.py",
                 "format_frontend.py",
-                "verify_models.py",
+                "scripts/validation/model_configuration.py",
                 "validate_live_models.py",
                 "model_config.py",
                 "local_models.py",
@@ -142,11 +142,13 @@ def main():
     images = []
     image_lock = json.loads((ROOT / "docs/environment/image-lock.json").read_text())
     locked = {entry["tag"]: entry["manifest_digest"] for entry in image_lock["images"]}
+    python_lock = json.loads((ROOT / "docs/environment/python313-image-lock.json").read_text())
+    locked[python_lock["tag"]] = python_lock["manifest_digest"]
     for tag in [
         "postgres:17.12-bookworm",
         "qdrant/qdrant:v1.20.0",
         "redis:7.4.12-alpine",
-        "python:3.12.16-slim-bookworm",
+        "python:3.13.18-slim-bookworm",
         "node:24.22.3-bookworm-slim",
         "caddy:2.11.9-alpine",
     ]:

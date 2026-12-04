@@ -7,7 +7,7 @@ import httpx
 from dotenv import dotenv_values
 
 # USER CONFIGURATION
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 ACTION = "status"  # status / run
 API = "http://127.0.0.1:18080/api/v1/"
 REFERENCE = ROOT / "var/reports/live-business-import.json"

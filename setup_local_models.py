@@ -199,7 +199,7 @@ def execute_setup():
                 ),
             )
             if api_ok:
-                stage("local_journey", lambda: run("journey", [sys.executable, ROOT / "verify_local_journey.py"]))
+                stage("local_journey", lambda: run("journey", [sys.executable, ROOT / "scripts/validation/local_journey.py"]))
         else:
             raise ValueError("invalid_acceptance_mode")
     else:

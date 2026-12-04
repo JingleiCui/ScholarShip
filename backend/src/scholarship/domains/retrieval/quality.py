@@ -1,7 +1,7 @@
 """Source-preserving prose windows and explicit retrieval quality checks."""
 
 import re
-from scholarship.domains.retrieval_profile import chunks
+from scholarship.domains.retrieval.profile import chunks
 
 
 def substantive(text, kind="paragraph"):

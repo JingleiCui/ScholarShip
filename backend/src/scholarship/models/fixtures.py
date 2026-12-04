@@ -5,7 +5,7 @@ import json
 import math
 import httpx
 from scholarship.adapters.synthetic import overlap
-from scholarship.domains.retrieval_profile import lexical
+from scholarship.domains.retrieval.profile import lexical
 
 
 def transport_factory(selection):

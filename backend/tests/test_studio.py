@@ -72,7 +72,7 @@ def test_native_table_supplement_uses_exact_scoped_source(case, signed_client):
     from test_live_business import bundle, source
     from scholarship.domains.mineru_native import import_native
     from scholarship.domains.research import enqueue_research
-    from scholarship.domains.structured_retrieval import table_evidence
+    from scholarship.domains.retrieval.structured import table_evidence
 
     owner, project = case
     vid, _ = imported(case, signed_client)
@@ -297,7 +297,7 @@ def test_feedback_changes_recommendation_order_and_explains_basis():
 def test_long_source_notes_cached_between_summary_and_draft(case, signed_client):
     from test_live_business import bundle, source
     from scholarship.domains.mineru_native import import_native
-    from scholarship.domains.retrieval_profile import digest
+    from scholarship.domains.retrieval.profile import digest
 
     owner, project = case
     vid, _ = imported(case, signed_client)
@@ -634,7 +634,7 @@ def test_followup_preserves_conversation_and_rejects_changed_scope(case, signed_
 
 
 def test_author_ordinal_uses_geometry_and_rejects_missing_front_matter():
-    from scholarship.domains.structured_retrieval import ordered_authors, requested_author
+    from scholarship.domains.retrieval.structured import ordered_authors, requested_author
 
     rows = [{"kind": "heading", "canonical_text": "Abstract", "bbox": [0, 500, 600, 520]}]
     for i, (x, y) in enumerate(

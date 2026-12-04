@@ -19,7 +19,7 @@ from scholarship.models.configuration import load_selection
 from scholarship.models.runtime import register_embedding_profile
 from scholarship.models.contracts import ModelResult
 from scholarship.workers.offline import execute_offline
-from scholarship.domains.retrieval_profile import digest
+from scholarship.domains.retrieval.profile import digest
 from test_offline_business import case as case
 
 

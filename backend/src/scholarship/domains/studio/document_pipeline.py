@@ -7,7 +7,7 @@ import sqlalchemy as sa
 from scholarship.adapters.providers import ContractError
 from scholarship.api.library import stored_file
 from scholarship.domains.deep_parse import persist_file, version_scope
-from scholarship.domains.retrieval_profile import canonical, digest
+from scholarship.domains.retrieval.profile import canonical, digest
 from scholarship.domains.runs import emit
 from scholarship.domains.studio.document_engine import extract, policy_snapshot, REVISION
 from scholarship.infrastructure.database import tenant_transaction

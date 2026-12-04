@@ -44,7 +44,7 @@
 
 状态经 `PostgresSaver` 同步持久化；模型调用另有请求记录、额度占用与回执。结果未知时由 Worker 转为 `waiting_user`，检查点不能替代外部请求对账。Studio 翻译、写作、图谱等由普通 Python 操作分派执行，并未统一改造成这张 LangGraph 图。
 
-核对入口：[qa_graph](../../backend/src/scholarship/domains/offline_workflow.py)、[混合检索](../../backend/src/scholarship/domains/indexing.py)、[结构化工具](../../backend/src/scholarship/domains/structured_retrieval.py)、[模型网关](../../backend/src/scholarship/models/gateway.py)、[Worker 异常状态](../../backend/src/scholarship/workers/offline.py)。
+核对入口：[qa_graph](../../backend/src/scholarship/domains/offline_workflow.py)、[混合检索](../../backend/src/scholarship/domains/retrieval/indexing.py)、[结构化工具](../../backend/src/scholarship/domains/retrieval/structured.py)、[模型网关](../../backend/src/scholarship/models/gateway.py)、[Worker 异常状态](../../backend/src/scholarship/workers/offline.py)。
 
 ## D 业务架构
 

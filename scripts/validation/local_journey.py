@@ -18,7 +18,7 @@ from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 
 # USER CONFIGURATION
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 API = "http://127.0.0.1:18080/api/v1/"
 REPORT = ROOT / "var/reports/local-journey.json"
 TIMEOUT_SECONDS = 1200

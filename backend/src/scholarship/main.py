@@ -58,6 +58,8 @@ def create_app():
     from scholarship.api.reference_tools import router as reference_tools_router
 
     app.include_router(reference_tools_router, prefix="/api/v1")
+    from scholarship.api.agent import router as agent_router
+    app.include_router(agent_router, prefix="/api/v1")
 
     @app.middleware("http")
     async def request_id(request, call_next):

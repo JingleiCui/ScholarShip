@@ -1,13 +1,13 @@
-import TaskEvents from './TaskEvents';
-import CancelTask from './CancelTask';
-import DocumentProgress from './DocumentProgress';
+import TaskEvents from '../../TaskEvents';
+import CancelTask from '../../CancelTask';
+import DocumentProgress from '../../DocumentProgress';
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
-import { api, errorMessage, runErrorMessage, runStatus } from './researchApi';
-import useExecution from './useExecution';
-import { BrandMark, Icon } from './Brand';
+import { api, errorMessage, runErrorMessage, runStatus } from '../../researchApi';
+import useExecution from '../../useExecution';
+import { BrandMark, Icon } from '../../Brand';
 import { conversationGroups, sourceKey, type ConversationRun } from './researchConversation';
-import type { Target } from './SourceReader';
-const SourceReader = lazy(() => import('./SourceReader'));
+import type { Target } from '../../SourceReader';
+const SourceReader = lazy(() => import('../../SourceReader'));
 const PROMPTS = [
   '请概括研究目标、方法与主要结论，并给出原文依据。',
   '实验设置和评价指标是什么？',

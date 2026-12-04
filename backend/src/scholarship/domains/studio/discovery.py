@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import httpx
 import sqlalchemy as sa
 from scholarship.adapters.providers import ContractError
-from scholarship.domains.retrieval_profile import digest, canonical, lexical
+from scholarship.domains.retrieval.profile import digest, canonical, lexical
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
 

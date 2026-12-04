@@ -6,7 +6,9 @@
 backend/
   src/scholarship/
     api/                 身份校验、项目接口、请求与状态
-    domains/             文献、索引、证据问答与 Studio 业务
+    domains/             文献和 Studio 业务
+      research/          问答和索引任务的用例、租户范围内的查询
+      retrieval/         索引、切片配置、质量规则、结构检索和证据问答
     models/              配置目录、协议、云端/本地/模拟执行器
     infrastructure/      PostgreSQL、文件、健康和初始化
     workers/             持久任务、投递和进程执行
@@ -14,11 +16,12 @@ backend/
   tests/                 默认回归；全部使用隔离数据库
 local_services/          权重下载器和独立本地重排服务
 frontend/src/            页面、执行条件与阅读交互
+  features/research/      证据问答和离线研究页面、对话选择器
 scripts/                维护工具与合并后的回归入口
   check_backend.py       contracts / business / pipeline / local / all
+  validation/            按场景命名的用户旅程、文档流水线和模型配置验收入口
 model_config.py          可编辑的模型目录和角色选择
 setup_local_models.py    本地下载、依赖、服务和验收协调器
-verify_local_journey.py  真实本地 API 用户流程；MinerU 复用云端产物
 validate.py              默认全量回归、构建、依赖与密钥检查
 runtime_smoke.py         真实 HTTP/队列与重启恢复
 .tools/、var/、private/   私有依赖、权重、运行文件和报告，不提交

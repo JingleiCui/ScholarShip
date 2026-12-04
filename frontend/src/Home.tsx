@@ -33,7 +33,8 @@ export default function Home({
               先了解使用流程
             </a>
           </div>
-          <p className="helper">第一次使用？先走通一篇，再探索更多研究工具。</p>
+          <p className="helper">第一次使用？先导入文献，再进入工作台提出研究目标。</p>
+          <button className="text-link" onClick={() => onNavigate('research')}>多论文综述、方法融合与研究设计 →</button>
         </div>
         <div
           className="hero-art"

@@ -43,12 +43,19 @@ def execute_offline(owner, project, run_id):
             or (r["status"] == "running" and r["lease_until"] and r["lease_until"] > now)
         ):
             return
+        is_agent = r["config_json"].get("operation") == "agent_research"
+        step_key = "offline_execution"
+        if is_agent:
+            from scholarship.agent.schema import executions
+
+            revision = conn.scalar(sa.select(executions.c.revision).where(executions.c.id == run_id))
+            step_key = "agent_tick:" + str(revision)
         attempts = conn.scalar(
             sa.select(sa.func.count())
             .select_from(T["run_steps"])
-            .where(T["run_steps"].c.run_id == run_id, T["run_steps"].c.step_key == "offline_execution")
+            .where(T["run_steps"].c.run_id == run_id, T["run_steps"].c.step_key == step_key)
         )
-        if attempts >= 3:
+        if attempts >= 3 and not is_agent:
             conn.execute(
                 T["runs"]
                 .update()
@@ -68,7 +75,7 @@ def execute_offline(owner, project, run_id):
             .update()
             .where(
                 T["run_steps"].c.run_id == run_id,
-                T["run_steps"].c.step_key == "offline_execution",
+                T["run_steps"].c.step_key == step_key,
                 T["run_steps"].c.status == "running",
             )
             .values(status="failed", error_json={"code": "lease_expired"})
@@ -91,7 +98,7 @@ def execute_offline(owner, project, run_id):
                 owner_id=owner,
                 project_id=project,
                 run_id=run_id,
-                step_key="offline_execution",
+                step_key=step_key,
                 attempt_no=attempts + 1,
                 tool_name="offline_business_graph",
                 status="running",
@@ -136,7 +143,14 @@ def execute_offline(owner, project, run_id):
             result = (
                 build_demo(owner, project, run_id) if r["kind"] == "offline_build" else qa_graph(owner, project, run_id)
             )
-        if result is None:
+        if isinstance(result, dict) and result.get("_agent_continue"):
+            status = "queued"
+            result = None
+        elif isinstance(result, dict) and result.get("_agent_status"):
+            status = result["_agent_status"]
+            error = {"code": result.get("reason", "agent_waiting")}
+            result = None
+        elif result is None:
             raise RuntimeError("graph_incomplete")
     except RunCancelled:
         status = "cancelled"
@@ -185,7 +199,9 @@ def execute_offline(owner, project, run_id):
             .update()
             .where(T["run_steps"].c.id == step)
             .values(
-                status="succeeded" if status == "succeeded" else "failed",
+                status="succeeded"
+                if status == "succeeded" or (is_agent and status in {"queued", "waiting_user"})
+                else "failed",
                 output_json=result,
                 error_json=error,
                 lease_until=None,

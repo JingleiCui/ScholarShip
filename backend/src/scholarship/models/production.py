@@ -21,7 +21,7 @@ from scholarship.models.contracts import ROLE_OPERATIONS, ProviderFailure
 from scholarship.models.live import request_hash
 from scholarship.models.runtime import ModelExecutor
 from scholarship.models.transports import network_transport
-from scholarship.domains.indexing import call_step
+from scholarship.domains.retrieval.indexing import call_step
 
 
 def require_cloud(selection, roles=None):

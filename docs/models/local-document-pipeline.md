@@ -42,7 +42,7 @@
 - `backend/tests/test_document_pipeline.py`：真实本地 OCR、双栏顺序、矢量图提取、来源保存、缓存复用、部分译文与本地子任务调度。
 - `.venv/bin/python validate.py`：默认离线回归、构建及安全检查。
 - `.venv/bin/python -m pytest -q backend/tests/document_pipeline_acceptance.py`：显式真实本地验收，需先停止本项目普通应用；测试使用唯一临时数据库、专用队列与自建 PDF，再启动真实 HTTP/Worker。结束后运行 `dev.py` 恢复日常应用，不修改原账户密码。
-- `verify_document_pipeline.py`：已登录测试账号的运行入口，配置在顶部。普通应用账号密码与初始化值不同的情况下，不重置密码；使用隔离验收或通过私有环境变量提供已有测试账号凭据。
+- `scripts/validation/document_pipeline.py`：已登录测试账号的运行入口，配置在顶部。普通应用账号密码与初始化值不同的情况下，不重置密码；使用隔离验收或通过私有环境变量提供已有测试账号凭据。
 
 本次真实验收对双栏文本与扫描样例分别完成 OCR/文本、识图、翻译及来源对应；并完成本地建索引、中文问题检索英文原文与引用定位。新增云端模型调用 0。桌面与 390px 页面检查无横向溢出。这里只证明自建样例链路，不代表所有论文、公式或图语义已经正确。
 

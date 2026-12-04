@@ -15,11 +15,11 @@ import urllib.request
 # USER CONFIGURATION — normal usage: edit these values, then Run.
 PROJECT_ROOT = Path(__file__).resolve().parent
 PHASE = "all"  # all / toolchain / dependencies / infra / database
-PYTHON_VERSION = "3.12.16"
+PYTHON_VERSION = "3.13.18"
 NODE_VERSION = "24.22.3"
 UV_VERSION = "0.13.8"
 PNPM_VERSION = "11.28.11"
-BOOTSTRAP_PYTHON = "/opt/homebrew/bin/python3.12"
+BOOTSTRAP_PYTHON = str(Path.home() / ".local/share/uv/python/cpython-3.13.18-macos-aarch64-none/bin/python3.13")
 TIMEOUT_SECONDS = 600
 TOOLS = PROJECT_ROOT / ".tools"
 
@@ -33,15 +33,15 @@ def run(args: list[str], *, cwd: Path = PROJECT_ROOT, env: dict | None = None) -
 def tool_env() -> dict[str, str]:
     return {
         **os.environ,
-        "UV_PYTHON_INSTALL_DIR": str(TOOLS / "python"),
-        "UV_CACHE_DIR": str(PROJECT_ROOT / ".cache/uv"),
+        "UV_PYTHON_INSTALL_DIR": str(Path.home() / ".local/share/uv/python"),
+        "UV_CACHE_DIR": str(Path.home() / ".cache/uv"),
         "PATH": f"{TOOLS / 'node/bin'}:{TOOLS / 'pnpm/bin'}:{os.environ.get('PATH', '')}",
         "LANGSMITH_TRACING": "false",
     }
 
 
 def uv() -> str:
-    return str(TOOLS / "bootstrap/bin/uv")
+    return str(Path.home() / ".local/bin/uv")
 
 
 def node() -> str:
@@ -54,10 +54,8 @@ def pnpm_args(*args: str) -> list[str]:
 
 def install_toolchain() -> None:
     TOOLS.mkdir(exist_ok=True)
-    if not (TOOLS / "bootstrap/bin/python").exists():
-        run([BOOTSTRAP_PYTHON, "-m", "venv", str(TOOLS / "bootstrap")])
     if not Path(uv()).exists():
-        run([str(TOOLS / "bootstrap/bin/python"), "-m", "pip", "install", f"uv=={UV_VERSION}"], env=tool_env())
+        raise RuntimeError("Install uv in ~/.local/bin/uv before bootstrap")
     run([uv(), "python", "install", PYTHON_VERSION], env=tool_env())
     if not (PROJECT_ROOT / ".venv/bin/python").exists():
         run([uv(), "venv", "--python", PYTHON_VERSION, ".venv"], env=tool_env())

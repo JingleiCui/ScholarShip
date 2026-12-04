@@ -7,13 +7,14 @@ import Home, { Tools } from './Home';
 import WorkspaceCreate from './WorkspaceCreate';
 import { api, errorMessage } from './researchApi';
 import { pageNames, parseRoute, routeHash, type Page, type ReadingTab, type Route } from './navigation';
+const ResearchWorkspace = lazy(() => import('./ResearchWorkspace'));
 const Reader = lazy(() => import('./Reader'));
 const Library = lazy(() => import('./Library'));
 const Results = lazy(() => import('./Results'));
 const Studio = lazy(() => import('./Studio'));
 const ModelConfiguration = lazy(() => import('./ModelConfiguration'));
 const ServiceStatus = lazy(() => import('./ServiceStatus'));
-const OfflineResearch = lazy(() => import('./OfflineResearch'));
+const OfflineResearch = lazy(() => import('./features/research/OfflineResearch'));
 const SystemProbe = lazy(() => import('./SystemProbe'));
 type User = { id: string; username: string; display_name: string; role: string };
 type Project = { id: string; name: string; description: string };
@@ -224,6 +225,18 @@ function App() {
           />
         </>
       );
+    if (route.page === 'research')
+      return (
+        <ResearchWorkspace
+          key={key}
+          project={project}
+          role={user.role}
+          initialRun={route.run}
+          onRead={read}
+          onLibrary={() => navigate('library')}
+          onRunChange={(run) => navigate('research', { run })}
+        />
+      );
     if (route.page === 'read')
       return (
         <Reader
@@ -318,7 +331,7 @@ function App() {
           <Brand />
         </a>
         <nav className="app-nav" aria-label="主导航">
-          {(['home', 'library', 'read', 'results'] as Page[]).map((page) => (
+          {(['home', 'library', 'read', 'research', 'results'] as Page[]).map((page) => (
             <a
               key={page}
               href={routeHash({ ...route, page, run: undefined })}

@@ -4,7 +4,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from scholarship.adapters.providers import ContractError, ExternalDisabled
 from scholarship.domains.deep_parse import version_scope
-from scholarship.domains.retrieval_profile import canonical, digest
+from scholarship.domains.retrieval.profile import canonical, digest
 from scholarship.domains.runs import emit, public_run
 from scholarship.infrastructure.database import tenant_transaction
 from scholarship.infrastructure.schema import tables as T
@@ -255,7 +255,7 @@ def progress(owner, version):
         )
         ready = bool(generation and generation["status"] == "ready" and parse and generation["parse_id"] == parse["id"])
         if ready:
-            from scholarship.domains.indexing import profile_matches
+            from scholarship.domains.retrieval.indexing import profile_matches
 
             profile = (
                 conn.execute(sa.select(T["index_profiles"]).where(T["index_profiles"].c.id == generation["profile_id"]))

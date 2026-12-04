@@ -1,8 +1,9 @@
 export type Page =
-  'home' | 'library' | 'read' | 'results' | 'tools' | 'discover' | 'graph' | 'write' | 'charts' | 'settings';
+  'research' | 'home' | 'library' | 'read' | 'results' | 'tools' | 'discover' | 'graph' | 'write' | 'charts' | 'settings';
 export type ReadingTab = 'document' | 'qa' | 'translation';
 export type Route = { page: Page; versions: string[]; tab: ReadingTab; run?: string };
 const pages: Page[] = [
+  'research',
   'home',
   'library',
   'read',
@@ -45,6 +46,7 @@ export function routeHash(route: Route): string {
   return '#' + params;
 }
 export const pageNames: Record<Page, string> = {
+  research: '研究工作台',
   home: '首页',
   library: '文献库',
   read: '阅读与问答',
