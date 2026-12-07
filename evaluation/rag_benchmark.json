@@ -1,0 +1,62 @@
+{
+  "corpus": [
+    {
+      "block_id": "b1",
+      "kind": "paragraph",
+      "section_path": ["1 Introduction"],
+      "text": "Recurrent models factor computation along symbol positions of input and output sequences, which precludes parallelization within training examples."
+    },
+    {
+      "block_id": "b2",
+      "kind": "formula",
+      "section_path": ["3.2 Attention", "3.2.1 Scaled Dot-Product Attention"],
+      "text": "$$ Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V $$ where d_k is the dimension of keys and queries used to prevent softmax saturation."
+    },
+    {
+      "block_id": "b3",
+      "kind": "paragraph",
+      "section_path": ["3.2.2 Multi-Head Attention"],
+      "text": "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions using h=8 parallel attention heads."
+    },
+    {
+      "block_id": "b4",
+      "kind": "table",
+      "section_path": ["6 Results", "6.1 Machine Translation"],
+      "text": "| Model | EN-DE BLEU | EN-FR BLEU | Training Cost (FLOPs) |\n| --- | --- | --- | --- |\n| Transformer (base) | 27.3 | 38.1 | 3.3e18 |\n| Transformer (big) | 28.4 | 41.8 | 2.3e19 |"
+    },
+    {
+      "block_id": "b5",
+      "kind": "figure",
+      "section_path": ["3 Model Architecture"],
+      "text": "[Figure 1] The Transformer model architecture showing N=6 encoder and decoder layers with Add & Norm residual connections and positional encoding."
+    },
+    {
+      "block_id": "b6",
+      "kind": "paragraph",
+      "section_path": ["5 Training"],
+      "text": "We used the Adam optimizer with beta_1=0.9, beta_2=0.98 and warmup_steps=4000 to train on 8 NVIDIA P100 GPUs."
+    }
+  ],
+  "queries": [
+    {
+      "id": "q1",
+      "question": "Why does scaled dot-product attention divide by sqrt(d_k)?",
+      "gold_block_ids": ["b2"]
+    },
+    {
+      "id": "q2",
+      "question": "What BLEU score did Transformer big achieve on WMT EN-DE and EN-FR?",
+      "gold_block_ids": ["b4"]
+    },
+    {
+      "id": "q3",
+      "question": "How many attention heads and encoder-decoder layers are used in the architecture?",
+      "gold_block_ids": ["b3", "b5"]
+    },
+    {
+      "id": "q4",
+      "question": "Which optimizer and warmup steps were used during training?",
+      "gold_block_ids": ["b6"]
+    }
+  ]
+}

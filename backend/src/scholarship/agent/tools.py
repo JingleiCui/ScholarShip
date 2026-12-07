@@ -17,6 +17,7 @@ class Args(BaseModel):
     version_id: UUID | None = None
     query: str = Field(default="", max_length=2000)
     block_id: UUID | None = None
+    window: int = Field(default=0, ge=0, le=3)
     artifact_id: UUID | None = None
     evidence_ids: list[str] = Field(default_factory=list, max_length=40)
 
@@ -54,13 +55,34 @@ def evidence_for(owner, root, args):
                 .join(T["document_pages"], T["document_pages"].c.id == T["document_blocks"].c.page_id)
                 .where(T["document_blocks"].c.parse_id == UUID(s["parse_id"]))
             )
-            if args.block_id:
+            if args.block_id and args.window == 0:
                 q = q.where(T["document_blocks"].c.id == args.block_id)
             bs = (
                 c.execute(q.order_by(T["document_pages"].c.page_no, T["document_blocks"].c.ordinal).limit(3000))
                 .mappings()
                 .all()
             )
+            if args.block_id and args.window > 0:
+                hit_idx = next((idx for idx, row in enumerate(bs) if row["id"] == args.block_id), None)
+                if hit_idx is not None:
+                    lo = max(0, hit_idx - args.window)
+                    hi = min(len(bs), hit_idx + args.window + 1)
+                    for b in bs[lo:hi]:
+                        text = text_prefix(b["canonical_text"])
+                        rows.append(
+                            {
+                                "id": f"b:{b['id']}:0:{len(text)}",
+                                "version_id": s["version_id"],
+                                "parse_id": s["parse_id"],
+                                "block_id": str(b["id"]),
+                                "page": b["page_no"],
+                                "start": 0,
+                                "end": len(text),
+                                "text": text,
+                                "bbox": b["bbox"],
+                            }
+                        )
+                    continue
             vocab = set(lexical(" ".join(query_plan(args.query)["queries"])).split())
             candidates = []
             for b in bs:
