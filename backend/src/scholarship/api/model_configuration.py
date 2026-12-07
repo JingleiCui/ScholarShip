@@ -99,7 +99,7 @@ def project_models(project: UUID, user: Identity = Depends(identity)):
                     "received_valid_response" if receipt["state"] == "succeeded" else "last_attempt_not_successful"
                 )
                 status["roles"][role]["last_checked_at"] = receipt["created_at"]
-                dimensions = receipt["receipt_json"].get("dimensions")
+                dimensions = (receipt["receipt_json"] or {}).get("dimensions")
                 if role == "embedding" and receipt["state"] == "succeeded" and type(dimensions) is int:
                     status["roles"][role]["dimensions"] = dimensions
                     status["roles"][role]["dimensions_state"] = "native_receipt_proved"

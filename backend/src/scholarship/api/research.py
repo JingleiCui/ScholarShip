@@ -29,7 +29,10 @@ def preparation_progress(version_id: UUID, user: Identity = Depends(identity)):
 
 @router.post("/versions/{version_id}/prepare", status_code=202)
 def prepare_for_chat(
-    version_id: UUID, user: Identity = Depends(demo_actor), idempotency_key: str = Header(min_length=1, max_length=128)
+    version_id: UUID,
+    force: bool = False,
+    user: Identity = Depends(demo_actor),
+    idempotency_key: str = Header(min_length=1, max_length=128),
 ):
     from scholarship.domains.chat_preparation import schedule
 
@@ -42,6 +45,7 @@ def prepare_for_chat(
             version_id,
             request_key=idempotency_key,
             extras=False,
+            force=force,
         )
 
 

@@ -1,62 +1,142 @@
 {
   "corpus": [
     {
-      "block_id": "b1",
+      "block_id": "b01",
+      "kind": "paragraph",
+      "section_path": ["Abstract"],
+      "text": "We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely."
+    },
+    {
+      "block_id": "b02",
       "kind": "paragraph",
       "section_path": ["1 Introduction"],
-      "text": "Recurrent models factor computation along symbol positions of input and output sequences, which precludes parallelization within training examples."
+      "text": "Recurrent models factor computation along the symbol positions of the input and output sequences, which precludes parallelization within training examples."
     },
     {
-      "block_id": "b2",
+      "block_id": "b03",
+      "kind": "paragraph",
+      "section_path": ["2 Background"],
+      "text": "In the Transformer, the number of operations required to relate signals from two arbitrary input or output positions is reduced to a constant O(1) number of operations."
+    },
+    {
+      "block_id": "b04",
+      "kind": "paragraph",
+      "section_path": ["3.1 Encoder and Decoder Stacks"],
+      "text": "The encoder is composed of a stack of N = 6 identical layers, each with a multi-head self-attention sub-layer and a position-wise fully connected feed-forward network."
+    },
+    {
+      "block_id": "b05",
+      "kind": "paragraph",
+      "section_path": ["3.1 Encoder and Decoder Stacks"],
+      "text": "The decoder inserts a third sub-layer, which performs multi-head attention over the output of the encoder stack, and masks future positions to preserve auto-regressive property."
+    },
+    {
+      "block_id": "b06",
+      "kind": "figure",
+      "section_path": ["3 Model Architecture"],
+      "text": "[Figure 1] The Transformer model architecture showing N=6 encoder and decoder layers, Add & Norm residual connections, Positional Encoding, and Linear + Softmax output.",
+      "figure_description": {
+        "summary": "Encoder-decoder stack with N=6 layers, residual Add & Norm, and masked decoder self-attention.",
+        "visible_text": ["Multi-Head Attention", "Add & Norm", "Feed Forward", "Positional Encoding"]
+      }
+    },
+    {
+      "block_id": "b07",
       "kind": "formula",
-      "section_path": ["3.2 Attention", "3.2.1 Scaled Dot-Product Attention"],
-      "text": "$$ Attention(Q, K, V) = softmax(Q K^T / sqrt(d_k)) V $$ where d_k is the dimension of keys and queries used to prevent softmax saturation."
+      "section_path": ["3.2.1 Scaled Dot-Product Attention"],
+      "text": "$$ \\operatorname{Attention}(Q, K, V) = \\operatorname{softmax}\\left(\\frac{Q K^T}{\\sqrt{d_k}}\\right) V \\tag{1} $$ where d_k is the key dimension used to prevent dot products from growing large and pushing softmax into small-gradient regions."
     },
     {
-      "block_id": "b3",
+      "block_id": "b08",
       "kind": "paragraph",
       "section_path": ["3.2.2 Multi-Head Attention"],
-      "text": "Multi-head attention allows the model to jointly attend to information from different representation subspaces at different positions using h=8 parallel attention heads."
+      "text": "We employ h = 8 parallel attention layers or heads. For each of these we use d_k = d_v = d_model / h = 64, so total computational cost is similar to single-head attention."
     },
     {
-      "block_id": "b4",
+      "block_id": "b09",
+      "kind": "figure",
+      "section_path": ["3.2.2 Multi-Head Attention"],
+      "text": "[Figure 2] Left: Scaled Dot-Product Attention (MatMul, Scale, Mask, SoftMax, MatMul). Right: Multi-Head Attention running h parallel linear projections.",
+      "figure_description": {
+        "summary": "Scaled Dot-Product Attention pipeline and parallel h-head linear projections.",
+        "visible_text": ["MatMul", "Scale", "Mask (opt.)", "SoftMax", "Concat", "Linear"]
+      }
+    },
+    {
+      "block_id": "b10",
+      "kind": "formula",
+      "section_path": ["3.3 Position-wise Feed-Forward Networks"],
+      "text": "$$ \\operatorname{FFN}(x) = \\max(0, x W_1 + b_1) W_2 + b_2 \\tag{2} $$ with inner-layer dimensionality d_ff = 2048 and input/output dimensionality d_model = 512."
+    },
+    {
+      "block_id": "b11",
+      "kind": "formula",
+      "section_path": ["3.5 Positional Encoding"],
+      "text": "$$ PE_{(pos, 2i)} = \\sin(pos / 10000^{2i / d_{model}}) $$ and $$ PE_{(pos, 2i+1)} = \\cos(pos / 10000^{2i / d_{model}}) $$ inject sequence order information using sine and cosine functions."
+    },
+    {
+      "block_id": "b12",
       "kind": "table",
-      "section_path": ["6 Results", "6.1 Machine Translation"],
+      "section_path": ["4 Why Self-Attention"],
+      "text": "| Layer Type | Complexity per Layer | Sequential Operations | Maximum Path Length |\n| --- | --- | --- | --- |\n| Self-Attention | O(n^2 * d) | O(1) | O(1) |\n| Recurrent | O(n * d^2) | O(n) | O(n) |\n| Convolutional | O(k * n * d^2) | O(1) | O(log_k(n)) |"
+    },
+    {
+      "block_id": "b13",
+      "kind": "paragraph",
+      "section_path": ["5.1 Training Data and Batching"],
+      "text": "We trained on the standard WMT 2014 English-German dataset consisting of about 4.5 million sentence pairs encoded using byte-pair encoding with a shared vocabulary of about 37000 tokens."
+    },
+    {
+      "block_id": "b14",
+      "kind": "paragraph",
+      "section_path": ["5.2 Hardware and Schedule"],
+      "text": "We trained our models on one machine with 8 NVIDIA P100 GPUs. The base models took 12 hours (100,000 steps) and big models took 3.5 days (300,000 steps)."
+    },
+    {
+      "block_id": "b15",
+      "kind": "paragraph",
+      "section_path": ["5.3 Optimizer"],
+      "text": "We used the Adam optimizer with beta_1 = 0.9, beta_2 = 0.98 and epsilon = 10^-9, increasing the learning rate linearly for the first warmup_steps = 4000 training steps."
+    },
+    {
+      "block_id": "b16",
+      "kind": "paragraph",
+      "section_path": ["5.4 Regularization"],
+      "text": "We apply residual dropout with P_drop = 0.1 to the output of each sub-layer and label smoothing of value epsilon_ls = 0.1 during training."
+    },
+    {
+      "block_id": "b17",
+      "kind": "table",
+      "section_path": ["6.1 Machine Translation"],
       "text": "| Model | EN-DE BLEU | EN-FR BLEU | Training Cost (FLOPs) |\n| --- | --- | --- | --- |\n| Transformer (base) | 27.3 | 38.1 | 3.3e18 |\n| Transformer (big) | 28.4 | 41.8 | 2.3e19 |"
     },
     {
-      "block_id": "b5",
-      "kind": "figure",
-      "section_path": ["3 Model Architecture"],
-      "text": "[Figure 1] The Transformer model architecture showing N=6 encoder and decoder layers with Add & Norm residual connections and positional encoding."
-    },
-    {
-      "block_id": "b6",
+      "block_id": "b18",
       "kind": "paragraph",
-      "section_path": ["5 Training"],
-      "text": "We used the Adam optimizer with beta_1=0.9, beta_2=0.98 and warmup_steps=4000 to train on 8 NVIDIA P100 GPUs."
+      "section_path": ["6.3 English Constituency Parsing"],
+      "text": "On WSJ English constituency parsing, the 4-layer Transformer achieved 91.3 F1 when trained only on the WSJ dataset and 92.7 F1 in the semi-supervised setting."
     }
   ],
   "queries": [
-    {
-      "id": "q1",
-      "question": "Why does scaled dot-product attention divide by sqrt(d_k)?",
-      "gold_block_ids": ["b2"]
-    },
-    {
-      "id": "q2",
-      "question": "What BLEU score did Transformer big achieve on WMT EN-DE and EN-FR?",
-      "gold_block_ids": ["b4"]
-    },
-    {
-      "id": "q3",
-      "question": "How many attention heads and encoder-decoder layers are used in the architecture?",
-      "gold_block_ids": ["b3", "b5"]
-    },
-    {
-      "id": "q4",
-      "question": "Which optimizer and warmup steps were used during training?",
-      "gold_block_ids": ["b6"]
-    }
+    {"id": "q01", "category": "prose", "question": "What is the main architectural novelty proposed in the Transformer abstract?", "gold_block_ids": ["b01"], "reference_answer": "A network architecture based solely on attention mechanisms without recurrence or convolutions."},
+    {"id": "q02", "category": "prose", "question": "Why do recurrent models struggle with parallelization during training?", "gold_block_ids": ["b02"], "reference_answer": "They factor computation along symbol positions sequentially, precluding parallelization within training examples."},
+    {"id": "q03", "category": "prose", "question": "How many operations are needed to relate two arbitrary positions in the Transformer?", "gold_block_ids": ["b03"], "reference_answer": "A constant O(1) number of operations."},
+    {"id": "q04", "category": "prose", "question": "How many identical layers are in the encoder stack and what sub-layers does each contain?", "gold_block_ids": ["b04"], "reference_answer": "N = 6 identical layers with multi-head self-attention and a position-wise feed-forward network."},
+    {"id": "q05", "category": "prose", "question": "How does the decoder preserve the auto-regressive property?", "gold_block_ids": ["b05"], "reference_answer": "By masking future positions in its self-attention sub-layer."},
+    {"id": "q06", "category": "figure", "question": "What components are shown inside Figure 1 of the Transformer model architecture?", "gold_block_ids": ["b06"], "reference_answer": "N=6 encoder and decoder layers, Add & Norm residual connections, Positional Encoding, and Linear + Softmax."},
+    {"id": "q07", "category": "formula", "question": "Why does Scaled Dot-Product Attention divide QK^T by sqrt(d_k)?", "gold_block_ids": ["b07"], "reference_answer": "To prevent dot products from growing large and pushing softmax into regions with tiny gradients."},
+    {"id": "q08", "category": "prose", "question": "How many parallel attention heads h and per-head dimension d_k are used?", "gold_block_ids": ["b08"], "reference_answer": "h = 8 parallel attention heads with d_k = d_v = 64."},
+    {"id": "q09", "category": "figure", "question": "What operations appear in Figure 2 for Scaled Dot-Product Attention?", "gold_block_ids": ["b09"], "reference_answer": "MatMul, Scale, optional Mask, SoftMax, and MatMul."},
+    {"id": "q10", "category": "formula", "question": "What is the formula and inner dimensionality d_ff of the position-wise feed-forward network?", "gold_block_ids": ["b10"], "reference_answer": "FFN(x) = max(0, xW_1 + b_1)W_2 + b_2 with d_ff = 2048 and d_model = 512."},
+    {"id": "q11", "category": "formula", "question": "How are sine and cosine functions used in Positional Encoding?", "gold_block_ids": ["b11"], "reference_answer": "PE(pos, 2i) uses sin(pos / 10000^(2i/d_model)) and PE(pos, 2i+1) uses cos."},
+    {"id": "q12", "category": "table", "question": "Compare the per-layer complexity and maximum path length of Self-Attention vs Recurrent layers.", "gold_block_ids": ["b12"], "reference_answer": "Self-Attention has O(n^2 * d) complexity and O(1) path length; Recurrent has O(n * d^2) complexity and O(n) path length."},
+    {"id": "q13", "category": "prose", "question": "What dataset and vocabulary size were used for WMT 2014 English-German?", "gold_block_ids": ["b13"], "reference_answer": "4.5 million sentence pairs with byte-pair encoding and a shared vocabulary of 37,000 tokens."},
+    {"id": "q14", "category": "prose", "question": "What GPU hardware and training duration were used for base and big models?", "gold_block_ids": ["b14"], "reference_answer": "8 NVIDIA P100 GPUs; 12 hours for base models and 3.5 days for big models."},
+    {"id": "q15", "category": "prose", "question": "What Adam optimizer hyperparameters and warmup_steps were used?", "gold_block_ids": ["b15"], "reference_answer": "beta_1 = 0.9, beta_2 = 0.98, epsilon = 10^-9, and warmup_steps = 4000."},
+    {"id": "q16", "category": "prose", "question": "What dropout rate and label smoothing value were applied during training?", "gold_block_ids": ["b16"], "reference_answer": "Residual dropout P_drop = 0.1 and label smoothing epsilon_ls = 0.1."},
+    {"id": "q17", "category": "table", "question": "What EN-DE and EN-FR BLEU scores did Transformer (big) achieve?", "gold_block_ids": ["b17"], "reference_answer": "28.4 BLEU on EN-DE and 41.8 BLEU on EN-FR."},
+    {"id": "q18", "category": "prose", "question": "What F1 score did the 4-layer Transformer achieve on WSJ English constituency parsing?", "gold_block_ids": ["b18"], "reference_answer": "91.3 F1 on WSJ-only and 92.7 F1 in the semi-supervised setting."},
+    {"id": "q19", "category": "multi_hop", "question": "How many layers N=6 and attention heads h=8 are used in the encoder-decoder architecture?", "gold_block_ids": ["b04", "b08"], "reference_answer": "N = 6 layers in encoder/decoder stacks and h = 8 parallel attention heads."},
+    {"id": "q20", "category": "refusal", "question": "What was the exact peak GPU memory consumption in gigabytes measured during P100 training?", "gold_block_ids": [], "reference_answer": "INSUFFICIENT_EVIDENCE: The paper does not report exact peak GPU memory consumption in GB."}
   ]
 }

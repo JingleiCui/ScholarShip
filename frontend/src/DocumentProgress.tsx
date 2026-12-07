@@ -84,6 +84,22 @@ export default function DocumentProgress({
       setBusy(false);
     }
   }
+  async function reparse(version: string) {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/research/versions/${version}/prepare?force=true`, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+      });
+      const next = await api(`/research/versions/${version}/preparation`);
+      setRows((old) => old.map((p) => (p.version_id === version ? next : p)));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
   if (!versions.length) return null;
   return (
     <section className="preparation-progress" aria-label="论文自动处理进度">
@@ -99,7 +115,7 @@ export default function DocumentProgress({
         const failed = job && ['failed', 'cancelled', 'waiting_user'].includes(job.status);
         const waiting = job?.status === 'waiting_user';
         const indexed = p.index_ready && compatible;
-        const ready = indexed && execution.localAvailable(['embedding', 'rerank', 'chat']);
+        const ready = !pending && indexed && execution.localAvailable(['embedding', 'rerank', 'chat']);
         return (
           <div key={p.version_id} className="preparation-document">
             {rows.length > 1 && <strong>文献 {i + 1}</strong>}
@@ -116,14 +132,14 @@ export default function DocumentProgress({
               ))}
             </ol>
             <p role="status">
-              {ready
-                ? `原文索引已校验${p.chunks != null ? ` · ${p.chunks} 个片段` : ''}，可以开始提问。`
-                : indexed
-                  ? '索引已准备，正在核对或等待本地模型服务恢复。'
-                  : failed
-                    ? `${waiting ? '处理已暂停，需核对后继续' : '本次处理未完成'}：${job.error ? runErrorMessage(job.error) : runStatus(job.status)}`
-                    : pending
-                      ? (p.detail?.message ?? (job.status === 'queued' ? '等待后台处理…' : '正在处理…'))
+              {pending
+                ? (p.detail?.message ?? (job.status === 'queued' ? '等待后台处理…' : '正在处理…'))
+                : ready
+                  ? `原文索引已校验${p.chunks != null ? ` · ${p.chunks} 个片段` : ''}，可以开始提问。`
+                  : indexed
+                    ? '索引已准备，正在核对或等待本地模型服务恢复。'
+                    : failed
+                      ? `${waiting ? '处理已暂停，需核对后继续' : '本次处理未完成'}：${job.error ? runErrorMessage(job.error) : runStatus(job.status)}`
                       : p.index_ready
                         ? '已有索引与当前模型不匹配，需要重新准备。'
                         : p.parse_ready
@@ -133,10 +149,17 @@ export default function DocumentProgress({
             {pending && p.stage === 'embedding' && p.detail?.total && (
               <progress aria-label="片段向量化进度" max={p.detail.total} value={p.detail.completed ?? 0} />
             )}
-            {!indexed && !pending && !waiting && role === 'researcher' && (
-              <button disabled={busy} onClick={() => void resume(p.version_id)}>
-                {failed ? '重新准备问答' : '继续自动准备'}
-              </button>
+            {!pending && role === 'researcher' && (
+              <div className="preparation-actions">
+                {!indexed && !waiting && (
+                  <button disabled={busy} onClick={() => void resume(p.version_id)}>
+                    {failed ? '重新准备问答' : '继续自动准备'}
+                  </button>
+                )}
+                <button disabled={busy} onClick={() => void reparse(p.version_id)}>
+                  重新解析
+                </button>
+              </div>
             )}
             {!!p.extras.length && (
               <p className="preparation-extras">

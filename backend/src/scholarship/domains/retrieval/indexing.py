@@ -8,6 +8,7 @@ from qdrant_client import models as m
 
 from scholarship.adapters.providers import ContractError
 from scholarship.adapters.synthetic import adapters
+from scholarship.domains.retrieval.chunking_v2 import contextualize_chunk, index_multimodal_block
 from scholarship.domains.retrieval.quality import index_chunks
 from scholarship.domains.billing import OfflineExecutor
 from scholarship.domains.deep_parse import version_scope
@@ -200,10 +201,21 @@ def prepare_generation(owner, vid, pid, profile_id=None, *, simulated=True, gene
             .returning(T["index_generations"].c.id)
         )
         manifest = []
-        for b in block_rows(conn, pid):
+        all_blocks = block_rows(conn, pid)
+        for idx_b, b in enumerate(all_blocks):
             if b["kind"] == "other":
                 continue
-            for a, z, text, count in index_chunks(b):
+            if not simulated:
+                prev_txt = all_blocks[idx_b - 1]["canonical_text"][:300] if idx_b > 0 else ""
+                next_txt = all_blocks[idx_b + 1]["canonical_text"][:300] if idx_b + 1 < len(all_blocks) else ""
+                neighbor = f"{prev_txt} {next_txt}".strip()
+                chunk_items = [
+                    (ch["block_start"], ch["block_end"], ch["canonical_text"], ch["token_count"], ch["embedding_text"])
+                    for ch in index_multimodal_block(b, neighbor_context=neighbor)
+                ]
+            else:
+                chunk_items = [(a, z, text, count, text) for a, z, text, count in index_chunks(b)]
+            for a, z, text, count, lex_src in chunk_items:
                 n = len(manifest)
                 point = uuid5(NAMESPACE_URL, f"scholarship:{v['project_id']}:{gid}:{n}")
                 cid = conn.scalar(
@@ -216,7 +228,7 @@ def prepare_generation(owner, vid, pid, profile_id=None, *, simulated=True, gene
                         chunk_no=n,
                         point_id=point,
                         canonical_text=text,
-                        lexical_text=lexical(text),
+                        lexical_text=lexical(lex_src),
                         content_sha256=digest(text),
                         token_count=count,
                         section_path=b["structured_json"].get("section_path", []),
@@ -351,7 +363,19 @@ def build_index(
             raise ContractError("embedding_config_mismatch")
         with tenant_transaction(owner) as conn:
             version_scope(conn, vid)
-            texts = [text for b in block_rows(conn, pid) if b["kind"] != "other" for _, _, text, _ in index_chunks(b)]
+            bs = block_rows(conn, pid)
+            texts = []
+            for idx_b, b in enumerate(bs):
+                if b["kind"] == "other":
+                    continue
+                if not simulated:
+                    prev_txt = bs[idx_b - 1]["canonical_text"][:300] if idx_b > 0 else ""
+                    next_txt = bs[idx_b + 1]["canonical_text"][:300] if idx_b + 1 < len(bs) else ""
+                    for ch in index_multimodal_block(b, neighbor_context=f"{prev_txt} {next_txt}".strip()):
+                        texts.append(ch["embedding_text"])
+                else:
+                    for _, _, text, _ in index_chunks(b):
+                        texts.append(text)
         if not texts:
             raise ContractError("no_indexable_blocks")
         executor_new = ModelExecutor(owner)
@@ -419,7 +443,15 @@ def build_index(
 
             check_cancelled(owner, run)
             batch = rows[offset : offset + batch_size]
-            arguments = {"texts": [c["canonical_text"] for c in batch]}
+            embed_texts = (
+                [c["canonical_text"] for c in batch]
+                if simulated
+                else [
+                    contextualize_chunk(c["section_path"], c["block_kind"], c["canonical_text"])
+                    for c in batch
+                ]
+            )
+            arguments = {"texts": embed_texts}
             if model_selection is None:
                 step = call_step(owner, g["project_id"], run, f"index:{g['id']}:{offset}", arguments)
                 receipt = executor.execute(
@@ -434,7 +466,7 @@ def build_index(
                 vectors = receipt["result"]
             else:
                 # The dimension probe already encoded this exact first chunk.
-                cached = [probe["value"][0]] if offset == 0 and batch[0]["canonical_text"] == texts[0] else []
+                cached = [probe["value"][0]] if offset == 0 and embed_texts[0] == texts[0] else []
                 remaining = arguments["texts"][len(cached) :]
                 if remaining:
                     receipt = invoke(

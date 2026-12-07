@@ -5,10 +5,12 @@ from scholarship.domains.retrieval.profile import chunks
 
 
 def substantive(text, kind="paragraph"):
-    if kind in {"heading", "other", "formula"}:
+    if kind in {"heading", "other"}:
         return False
+    if kind == "formula":
+        return len(text.strip()) >= 6
     if kind == "table":
-        return len(text) >= 40
+        return len(text) >= 20
     clean = re.sub(r"\(cid:\d+\)", "", text)
     words = len(re.findall(r"[A-Za-z]{2,}", clean))
     return (

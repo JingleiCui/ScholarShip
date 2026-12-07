@@ -4,8 +4,9 @@ Native words / local OCR -> regions -> recursive reading order -> source blocks.
 Figures remain image evidence; OCR is never advertised as diagram understanding.
 """
 
-import csv
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+import csv
 from html import escape
 from io import BytesIO, StringIO
 import re
@@ -93,14 +94,21 @@ def reading_order(blocks):
     return sorted(blocks, key=lambda b: (round(b["bbox"][1] / 3), b["bbox"][0]))
 
 
-def text_blocks(words, method, legacy=False, paragraphs=False):
+def text_blocks(words, method, legacy=False, paragraphs=False, *, page_width=None):
     lines = defaultdict(list)
     centers = []
     line_tolerance = median([w["bottom"] - w["top"] for w in words]) * 0.55 if words else 3
+    two_column = True
+    if page_width and len(words) > 15:
+        mid = page_width / 2
+        left = sum(w["x1"] < mid - 8 for w in words)
+        right = sum(w["x0"] > mid + 8 for w in words)
+        crossing = sum(w["x0"] < mid - 8 and w["x1"] > mid + 8 for w in words)
+        two_column = left > 20 and right > 20 and crossing < 6
     for word in sorted(words, key=lambda w: ((w["top"] + w["bottom"]) / 2, w["x0"])):
         if legacy:
             key = (0, round(word["top"] / 3))
-        elif word.get("line_id"):
+        elif word.get("line_id") and two_column:
             key = (1, *word["line_id"])
         else:
             center = (word["top"] + word["bottom"]) / 2
@@ -122,14 +130,16 @@ def text_blocks(words, method, legacy=False, paragraphs=False):
     for _, row in sorted(lines.items()):
         pieces = [[]]
         for word in sorted(row, key=lambda w: w["x0"]):
-            if pieces[-1] and word["x0"] - pieces[-1][-1]["x1"] > max(22, 2 * (word["bottom"] - word["top"])):
+            wh = word["bottom"] - word["top"]
+            gap_limit = max(22, 2 * wh) if two_column else max(72, 6 * wh)
+            if pieces[-1] and word["x0"] - pieces[-1][-1]["x1"] > gap_limit:
                 pieces.append([])
             pieces[-1].append(word)
         for line in pieces:
             text = " ".join(w["text"] for w in line).replace("\x00", "\ufffd")
             if not text.strip():
                 continue
-            heading = bool(re.match(r"^\d+(?:\.\d+)*\s+[A-Z]", text)) or text in {
+            heading = bool(re.match(r"^\d+(?:\.\d+)*\.?\s+[A-Z]", text)) or text in {
                 "Abstract",
                 "References",
                 "Bibliography",
@@ -148,11 +158,19 @@ def text_blocks(words, method, legacy=False, paragraphs=False):
     result = []
     for b in reading_order(blocks):
         prev = result[-1] if result else None
+        x_aligned = bool(
+            prev
+            and (
+                abs(b["bbox"][0] - prev["bbox"][0]) < (24 if paragraphs else 12)
+                or (paragraphs and not two_column and abs(b["bbox"][0] - prev["bbox"][0]) < 48)
+            )
+        )
+        y_gap_limit = 13 if (paragraphs and not two_column) else 9
         if (
             prev
             and b["kind"] == prev["kind"] == "paragraph"
-            and abs(b["bbox"][0] - prev["bbox"][0]) < (24 if paragraphs else 12)
-            and (-3 if paragraphs else 0) <= b["bbox"][1] - prev["bbox"][3] < 9
+            and x_aligned
+            and (-4 if paragraphs else 0) <= b["bbox"][1] - prev["bbox"][3] < y_gap_limit
             and len(prev["text"]) + len(b["text"]) < 1800
         ):
             prev["text"] += "\n" + b["text"]
@@ -184,7 +202,9 @@ def ocr_words(image, width, height, policy):
     if result.returncode:
         raise ContractError("local_ocr_failed_check_language")
     rows = []
-    for row in csv.DictReader(StringIO(result.stdout.decode("utf-8", errors="replace")), delimiter="\t"):
+    for row in csv.DictReader(
+        StringIO(result.stdout.decode("utf-8", errors="replace")), delimiter="\t", quoting=csv.QUOTE_NONE
+    ):
         if row.get("level") != "5" or not row.get("text", "").strip():
             continue
         try:
@@ -277,20 +297,56 @@ def extract(path, policy, progress=lambda *_: None):
     with pdfplumber.open(path) as pdf, pdfium.PdfDocument(path) as rendered:
         if not 1 <= len(pdf.pages) <= policy["max_pages"]:
             raise ContractError("local_parse_page_limit")
+        # Pre-check which pages require OCR so multi-page scanned PDFs can run Tesseract in parallel
+        page_specs = []
         for n, page in enumerate(pdf.pages):
-            progress("page_start", {"page": n + 1, "total": len(pdf.pages)})
             native = page.extract_words(x_tolerance=2, y_tolerance=3)
             usable = sum(len(w["text"].strip()) for w in native)
             invalid = sum(w["text"].count("\x00") + w["text"].count("\ufffd") for w in native)
             use_ocr = usable < policy["min_native_chars"] or invalid > max(2, usable * 0.02)
-            scale = min(policy["ocr_dpi"] / 72, (policy["max_page_pixels"] / (page.width * page.height)) ** 0.5)
-            rp = rendered[n]
-            bitmap = rp.render(scale=scale)
-            image = bitmap.to_pil().convert("RGB")
-            bitmap.close()
-            rp.close()
+            page_specs.append((n, native, use_ocr, float(page.width), float(page.height)))
+
+        ocr_cache = {}
+        ocr_jobs = []
+        for n, _, use_ocr, pw, ph in page_specs:
+            if use_ocr:
+                scale = min(policy["ocr_dpi"] / 72, (policy["max_page_pixels"] / (pw * ph)) ** 0.5)
+                rp = rendered[n]
+                bitmap = rp.render(scale=scale)
+                img = bitmap.to_pil().convert("RGB")
+                bitmap.close()
+                rp.close()
+                ocr_jobs.append((n, img, pw, ph))
+
+        if len(ocr_jobs) > 1:
+            try:
+                with ThreadPoolExecutor(max_workers=min(4, len(ocr_jobs))) as pool:
+                    futures = {
+                        n: pool.submit(ocr_words, img, pw, ph, policy) for n, img, pw, ph in ocr_jobs
+                    }
+                    for n, img, _, _ in ocr_jobs:
+                        ocr_cache[n] = (img, futures[n].result())
+            except Exception:
+                for _, img, _, _ in ocr_jobs:
+                    img.close()
+                raise
+        elif len(ocr_jobs) == 1:
+            n, img, pw, ph = ocr_jobs[0]
+            try:
+                ocr_cache[n] = (img, ocr_words(img, pw, ph, policy))
+            except Exception:
+                img.close()
+                raise
+
+        for n, native, use_ocr, _, _ in page_specs:
+            page = pdf.pages[n]
+            progress("page_start", {"page": n + 1, "total": len(pdf.pages)})
             method = "tesseract-tsv" if use_ocr else "pdf-text-layer"
-            words = ocr_words(image, page.width, page.height, policy) if use_ocr else native
+            image = None
+            if use_ocr:
+                image, words = ocr_cache.pop(n)
+            else:
+                words = native
             tables = []
             if not use_ocr:
                 for table in page.find_tables():
@@ -326,18 +382,41 @@ def extract(path, policy, progress=lambda *_: None):
                     and (box[2] - box[0]) * (box[3] - box[1]) < page.width * page.height * 0.8
                 ):
                     figures.append(box)
-            for box in graphic_regions(image, words, page.width, page.height):
-                if not any(inside(box, t["bbox"]) for t in tables) and not any(inside(box, b) for b in figures):
-                    figures.append(box)
+            if image is None and figures:
+                scale = min(policy["ocr_dpi"] / 72, (policy["max_page_pixels"] / (page.width * page.height)) ** 0.5)
+                rp = rendered[n]
+                bitmap = rp.render(scale=scale)
+                image = bitmap.to_pil().convert("RGB")
+                bitmap.close()
+                rp.close()
+            if image is not None:
+                for box in graphic_regions(image, words, page.width, page.height):
+                    if not any(inside(box, t["bbox"]) for t in tables) and not any(inside(box, b) for b in figures):
+                        figures.append(box)
+
+            # Identify figure boxes that clearly have a "Figure N" caption below them so internal diagram labels don't pollute prose
+            captioned_figures = []
+            for box in figures:
+                has_cap = any(
+                    re.match(r"^(Figure|Fig\.)", w["text"], re.I)
+                    and 0 <= w["top"] - box[3] < 55
+                    and box[0] - 40 <= w["x0"] <= box[2] + 40
+                    for w in words
+                )
+                if has_cap:
+                    captioned_figures.append(box)
+
             blocks = text_blocks(
                 [
                     w
                     for w in words
                     if not any(inside([w["x0"], w["top"], w["x1"], w["bottom"]], t["bbox"]) for t in tables)
+                    and not any(inside([w["x0"], w["top"], w["x1"], w["bottom"]], f) for f in captioned_figures)
                 ],
                 method,
                 legacy=policy["revision"] == "local-regions-ocr-v1",
                 paragraphs=policy["revision"] == REVISION,
+                page_width=float(page.width) if policy["revision"] == REVISION else None,
             )
             if policy["revision"] == REVISION:
                 for b in blocks:
@@ -346,9 +425,10 @@ def extract(path, policy, progress=lambda *_: None):
                     ):
                         b["kind"] = "other"
             blocks += tables
+            absorbed_captions = set()
             for box in figures:
                 box = [max(0, box[0]), max(0, box[1]), min(page.width, box[2]), min(page.height, box[3])]
-                if box[2] <= box[0] or box[3] <= box[1]:
+                if box[2] <= box[0] or box[3] <= box[1] or image is None:
                     continue
                 crop = image.crop(
                     (
@@ -365,11 +445,11 @@ def extract(path, policy, progress=lambda *_: None):
                 assets[key] = raw.getvalue()
                 if sum(len(value) for value in assets.values()) > policy["max_asset_bytes"]:
                     raise ContractError("local_document_image_budget_exceeded")
-                captions = [
-                    b["text"]
-                    for b in blocks
-                    if re.match(r"^(Figure|Fig\.)\s*\d", b["text"], re.I) and 0 <= b["bbox"][1] - box[3] < 45
-                ]
+                captions = []
+                for idx_b, b in enumerate(blocks):
+                    if re.match(r"^(Figure|Fig\.)\s*\d", b["text"], re.I) and 0 <= b["bbox"][1] - box[3] < 45:
+                        captions.append(b["text"])
+                        absorbed_captions.add(idx_b)
                 blocks.append(
                     {
                         "kind": "figure",
@@ -380,6 +460,8 @@ def extract(path, policy, progress=lambda *_: None):
                         "confidence": None,
                     }
                 )
+            if absorbed_captions:
+                blocks = [b for idx_b, b in enumerate(blocks) if idx_b not in absorbed_captions]
             cropbox = list(map(float, page.page_obj.attrs.get("CropBox", page.page_obj.attrs["MediaBox"])))
             g = geometry(cropbox, int(page.rotation or 0), [page.width, page.height])
             for b in blocks:
@@ -405,6 +487,7 @@ def extract(path, policy, progress=lambda *_: None):
                 }
             )
             progress("page_done", {"page": n + 1, "blocks": len(blocks), "ocr": use_ocr})
-            image.close()
+            if image is not None:
+                image.close()
             page.close()
     return pages, assets

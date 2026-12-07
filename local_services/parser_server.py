@@ -6,13 +6,12 @@ import argparse
 import base64
 from collections import defaultdict
 from html import escape
+from functools import lru_cache
 from io import BytesIO
-import json
 from pathlib import Path
 import re
 import shutil
 from statistics import median
-import subprocess
 import tempfile
 
 from fastapi import FastAPI, HTTPException
@@ -31,8 +30,34 @@ MATH_SYMBOLS = set("=+-*/<>≤≥≠≈∈∉⊂⊆∪∩∑∏∫∂∇√∞±
 app = FastAPI(title="ScholarShip local MinerU-compatible parser")
 
 
-def _mineru_executable() -> str | None:
-    return shutil.which("magic-pdf") or shutil.which("mineru")
+def _mineru_available() -> bool:
+    try:
+        import mineru.parser.mineru_parser  # noqa: F401
+        return True
+    except ImportError:
+        return bool(shutil.which("magic-pdf") or shutil.which("mineru"))
+
+
+@lru_cache(maxsize=1)
+def _mineru_parser():
+    from mineru.parser.mineru_parser import MinerUParser
+
+    return MinerUParser(tier="basic", parse_mode="auto", image_analysis=False)
+
+
+def _parse_with_mineru(raw: bytes) -> dict:
+    from mineru.render import render_content_list
+
+    with tempfile.TemporaryDirectory(prefix="scholarship-mineru-") as tmp:
+        pdf_file = Path(tmp) / "input.pdf"
+        pdf_file.write_bytes(raw)
+        result = _mineru_parser().parse(pdf_file, page_range="all")
+        content_list = render_content_list(result.middle_json)
+        return {
+            "backend": "mineru_4_basic",
+            "mapping": "mineru-native-3.4.4-content1000-v2",
+            "content_list": content_list,
+        }
 
 
 def _norm_box(box: list[float], width: float, height: float) -> list[int]:
@@ -329,12 +354,11 @@ class ParseRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    exe = _mineru_executable()
     return {
         "configured": True,
         "port": PORT,
         "backend_policy": BACKEND,
-        "mineru_cli_available": bool(exe),
+        "mineru_cli_available": _mineru_available(),
         "builtin_layout_available": True,
     }
 
@@ -354,23 +378,11 @@ def parse_endpoint(body: ParseRequest):
         except ValueError:
             raise HTTPException(422, "invalid_pdf_base64") from None
 
-    exe = _mineru_executable()
-    if body.backend == "mineru" and not exe:
-        raise HTTPException(503, "mineru_cli_not_installed")
-    if exe and body.backend in {"auto", "mineru"}:
-        with tempfile.TemporaryDirectory(prefix="scholarship-mineru-") as tmp:
-            tmp_path = Path(tmp)
-            pdf_file = tmp_path / "input.pdf"
-            out_dir = tmp_path / "out"
-            pdf_file.write_bytes(raw)
-            subprocess.run([exe, "-p", str(pdf_file), "-o", str(out_dir)], check=True, timeout=300)
-            content_files = list(out_dir.rglob("*_content_list.json"))
-            if content_files:
-                return {
-                    "backend": "mineru_cli",
-                    "mapping": "mineru-native-3.4.4-content1000-v2",
-                    "content_list": json.loads(content_files[0].read_text()),
-                }
+    has_mineru = _mineru_available()
+    if body.backend == "mineru" and not has_mineru:
+        raise HTTPException(503, "mineru_not_installed")
+    if has_mineru and body.backend in {"auto", "mineru"}:
+        return _parse_with_mineru(raw)
     try:
         return parse_pdf_layout(raw)
     except ValueError as exc:

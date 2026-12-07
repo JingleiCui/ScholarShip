@@ -19,7 +19,7 @@ LIMITATIONS = (
 )
 
 
-def parse_document(owner, project, version_id, policy, run=None):
+def parse_document(owner, project, version_id, policy, run=None, *, force=False):
     policy = policy_snapshot(policy)
     with tenant_transaction(owner) as conn:
         v = version_scope(conn, version_id)
@@ -27,13 +27,17 @@ def parse_document(owner, project, version_id, policy, run=None):
             raise ContractError("version_project_mismatch")
         path = stored_file(conn, version_id)
         source_hash = digest(path.read_bytes())
-        config_hash = digest(canonical({"source": source_hash, "policy": policy}))
-        old = conn.scalar(
-            sa.select(T["document_parses"].c.id).where(
-                T["document_parses"].c.version_id == version_id,
-                T["document_parses"].c.parser_name == "local-document",
-                T["document_parses"].c.config_sha256 == config_hash,
-                T["document_parses"].c.status == "ready",
+        config_hash = digest(canonical({"source": source_hash, "policy": policy, **({"force_run": str(run)} if force else {})}))
+        old = (
+            None
+            if force
+            else conn.scalar(
+                sa.select(T["document_parses"].c.id).where(
+                    T["document_parses"].c.version_id == version_id,
+                    T["document_parses"].c.parser_name == "local-document",
+                    T["document_parses"].c.config_sha256 == config_hash,
+                    T["document_parses"].c.status == "ready",
+                )
             )
         )
         if old:
@@ -57,7 +61,10 @@ def parse_document(owner, project, version_id, policy, run=None):
                     },
                 )
 
-    pages, assets = extract(path, policy, progress)
+    from scholarship.domains.studio.local_mineru import extract_via_mineru_service
+
+    mineru_out = extract_via_mineru_service(path, policy, progress)
+    pages, assets = mineru_out if mineru_out is not None else extract(path, policy, progress)
     if digest(path.read_bytes()) != source_hash:
         raise ContractError("local_document_source_changed")
     with tenant_transaction(owner) as conn:
@@ -184,12 +191,12 @@ def parse_document(owner, project, version_id, policy, run=None):
     }
 
 
-def prepare_document(owner, project, run, job):
+def prepare_document(owner, project, run, job, *, parse_result=None):
     from scholarship.domains.studio.workflow import submit
 
     inputs = job["input_json"]["arguments"]
     policy = job["config_json"]["local_document_policy"]
-    result = parse_document(owner, project, UUID(inputs["version_id"]), policy, run)
+    result = parse_result or parse_document(owner, project, UUID(inputs["version_id"]), policy, run)
     pid = UUID(result["parse_id"])
     with tenant_transaction(owner) as conn:
         blocks = (

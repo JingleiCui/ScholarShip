@@ -12,8 +12,8 @@ RESEARCH_QA_POLICY = {
 }
 AUTO_DOCUMENT_PREPARATION = {
     "enabled": True,
-    "recognize_figures": True,
-    "translate_document": True,
+    "recognize_figures": False,  # On-demand in Studio/Reading; avoids eager 9B VLM memory spike on upload.
+    "translate_document": False,  # On-demand in Studio/Reading; keeps upload -> QA index ready in seconds.
     "max_local_index_requests": 128,  # Bounded local embedding batches; never applies to cloud.
 }
 LOCAL_DOCUMENT_POLICY = {

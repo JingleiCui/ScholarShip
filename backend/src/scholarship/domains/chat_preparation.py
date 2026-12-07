@@ -12,7 +12,7 @@ from scholarship.models.catalog import configuration
 from scholarship.models.configuration import load_selection
 
 
-def schedule(conn, scope, version, *, request_key=None, extras=None):
+def schedule(conn, scope, version, *, request_key=None, extras=None, force=False):
     """Persist with upload/outbox in the SAME transaction; never call a model here."""
     v = version_scope(conn, version)
     if v["project_id"] != scope["project_id"]:
@@ -66,6 +66,7 @@ def schedule(conn, scope, version, *, request_key=None, extras=None):
         "recognize_figures": auto.get("recognize_figures", True),
         "translate_document": auto.get("translate_document", True),
         "language": "zh-CN",
+        **({"force_reparse": True} if force else {}),
     }
     if extras is False:
         args.update(recognize_figures=False, translate_document=False)
@@ -147,7 +148,9 @@ def execute_preparation(owner, project, run, job):
     version = UUID(args["version_id"])
     with tenant_transaction(owner) as conn:
         emit(conn, run, "progress", {"stage": "parse", "message": "正在本地解析版面，按页检查是否需要 OCR。"})
-    result = parse_document(owner, project, version, config["local_document_policy"], run)
+    result = parse_document(
+        owner, project, version, config["local_document_policy"], run, force=bool(args.get("force_reparse"))
+    )
     check_cancelled(owner, run)
     from dataclasses import replace
     from scholarship.models.configuration import restore_snapshot
@@ -187,7 +190,7 @@ def execute_preparation(owner, project, run, job):
     result.update(index_run_id=str(index["id"]), children=[])
     if args.get("recognize_figures") or args.get("translate_document"):
         try:
-            enriched = prepare_document(owner, project, run, job)
+            enriched = prepare_document(owner, project, run, job, parse_result=result)
             result["children"] = enriched["children"]
         except (ContractError, ExternalDisabled):
             # The index task has already been durably saved. Preserve this failure separately.
@@ -234,7 +237,8 @@ def progress(owner, version):
             .mappings()
             .first()
         )
-        current = index if index and (not prep or prep["status"] == "succeeded") else prep
+        prep_active = bool(prep and prep["status"] in {"queued", "running"})
+        current = prep if prep_active else (index if index and (not prep or prep["status"] == "succeeded") else prep)
         event = None
         if current:
             event = conn.execute(
@@ -253,7 +257,13 @@ def progress(owner, version):
             if v["active_index_id"]
             else None
         )
-        ready = bool(generation and generation["status"] == "ready" and parse and generation["parse_id"] == parse["id"])
+        ready = bool(
+            not prep_active
+            and generation
+            and generation["status"] == "ready"
+            and parse
+            and generation["parse_id"] == parse["id"]
+        )
         if ready:
             from scholarship.domains.retrieval.indexing import profile_matches
 

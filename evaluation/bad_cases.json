@@ -1,0 +1,108 @@
+[
+  {
+    "case_id": "bc-352170a5",
+    "kind": "research_studio",
+    "status": "failed",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "invalid_plaintext_translation_response"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-bd969ed3",
+    "kind": "research_studio",
+    "status": "failed",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "incomplete_plaintext_translation_response"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-ec8c6323",
+    "kind": "research_studio",
+    "status": "failed",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "invalid_plaintext_translation_response"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-d0178978",
+    "kind": "research_studio",
+    "status": "failed",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "invalid_plaintext_translation_response"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-0656a0d0",
+    "kind": "research_studio",
+    "status": "waiting_user",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "production_call_reconciliation_required"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-3eabdd63",
+    "kind": "research_studio",
+    "status": "waiting_user",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "production_call_reconciliation_required"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-555be100",
+    "kind": "research_studio",
+    "status": "failed",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "local_preparation_configuration_required"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-189c4cbc",
+    "kind": "research_qa",
+    "status": "failed",
+    "root_cause": "hallucination",
+    "question": "这篇论文解决的问题有哪些，创新点分别是什么？",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "invalid_quote_menu_citation"
+    },
+    "verified": false
+  },
+  {
+    "case_id": "bc-b21295ec",
+    "kind": "research_studio",
+    "status": "failed",
+    "root_cause": "unknown_failure",
+    "question": "research_studio",
+    "error": {
+      "code": "offline_contract_rejected",
+      "contract_code": "invalid_plaintext_translation_response"
+    },
+    "verified": false
+  }
+]
