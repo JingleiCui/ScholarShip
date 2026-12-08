@@ -3,6 +3,7 @@
 import json
 from .tools import text_prefix
 from .store import memory_valid
+from .hybrid_memory import hybrid_memory_view
 from .schema import memories
 from scholarship.infrastructure.database import tenant_transaction
 import sqlalchemy as sa
@@ -62,6 +63,7 @@ def bounded_context(owner, root, node, dependencies, evidence, observations):
         "clarification": root["context"].get("clarification"),
         "session": root["context"].get("session_context", {}),
         "confirmed_memory": memory_context(owner, root),
+        "hybrid_memory": hybrid_memory_view(root),
         "task": {"key": node["key"], "inputs": node["inputs"], "role": node["role"]},
         "sources": root["sources"],
         "dependencies": items,

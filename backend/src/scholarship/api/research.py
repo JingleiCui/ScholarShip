@@ -44,7 +44,7 @@ def prepare_for_chat(
             {"owner_id": user.user_id, "project_id": v["project_id"]},
             version_id,
             request_key=idempotency_key,
-            extras=False,
+            extras=True if force else False,
             force=force,
         )
 
@@ -104,6 +104,13 @@ def documents(project_id: UUID, user: Identity = Depends(identity)):
 @router.get("/projects/{project_id}/runs")
 def history(project_id: UUID, user: Identity = Depends(identity)):
     return repository.history(project_id, user.user_id)
+
+
+@router.get("/projects/{project_id}/observability")
+def observability(project_id: UUID, limit: int = 100, user: Identity = Depends(identity)):
+    from scholarship.domains.observability import project_observability_summary
+
+    return project_observability_summary(user.user_id, project_id, limit=limit)
 
 
 @router.get("/evidence/{evidence_id}")

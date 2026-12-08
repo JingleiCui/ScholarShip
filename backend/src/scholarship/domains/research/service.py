@@ -42,7 +42,11 @@ def enqueue_research(
 ):
     if mode not in {"offline_acceptance", "cloud", "local_inference"} or kind not in {"research_build", "research_qa"}:
         raise ContractError("invalid_research_mode_or_kind")
-    selection = restore_snapshot(pinned_selection) if pinned_selection else project_selection(owner, project)
+    import scholarship.domains.research as _research_pkg
+
+    selection = (
+        restore_snapshot(pinned_selection) if pinned_selection else _research_pkg.project_selection(owner, project)
+    )
     if mode == "cloud":
         roles = ("embedding",) if kind == "research_build" else ("embedding", "rerank", "chat")
         require_cloud(selection, roles)

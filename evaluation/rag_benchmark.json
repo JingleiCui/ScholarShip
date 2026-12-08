@@ -112,9 +112,52 @@
     },
     {
       "block_id": "b18",
+      "doc_id": "transformer_2017",
       "kind": "paragraph",
       "section_path": ["6.3 English Constituency Parsing"],
       "text": "On WSJ English constituency parsing, the 4-layer Transformer achieved 91.3 F1 when trained only on the WSJ dataset and 92.7 F1 in the semi-supervised setting."
+    },
+    {
+      "block_id": "b19",
+      "doc_id": "layernorm_2016",
+      "kind": "paragraph",
+      "section_path": ["Layer Normalization - Abstract"],
+      "text": "Layer normalization transposes batch normalization into layer normalization by computing the mean and variance used for normalization from all of the summed inputs to the neurons in a layer on a single training case, removing dependencies between mini-batch examples."
+    },
+    {
+      "block_id": "b20",
+      "doc_id": "layernorm_2016",
+      "kind": "formula",
+      "section_path": ["Layer Normalization - 3 Formulation"],
+      "text": "$$ \\mu^l = \\frac{1}{H}\\sum_{i=1}^{H} a_i^l, \\quad \\sigma^l = \\sqrt{\\frac{1}{H}\\sum_{i=1}^{H} (a_i^l - \\mu^l)^2} $$ where H denotes the number of hidden units in layer l, and each neuron applies learnable gain g and bias b parameters."
+    },
+    {
+      "block_id": "b21",
+      "doc_id": "layernorm_2016",
+      "kind": "paragraph",
+      "section_path": ["Layer Normalization - 4 Invariance Properties"],
+      "text": "Unlike batch normalization, layer normalization performs the exact same computation at training and test times without tracking running mini-batch statistics, and is invariant to weight matrix re-scaling and single-example input re-scaling."
+    },
+    {
+      "block_id": "b22",
+      "doc_id": "emergent_2022",
+      "kind": "paragraph",
+      "section_path": ["Emergent Abilities of LLMs - 1 Introduction"],
+      "text": "An ability is emergent if it is not present in smaller models but is present in larger language models, manifesting as a sharp phase transition with respect to training compute FLOPs rather than smooth extrapolation from smaller-scale scaling laws."
+    },
+    {
+      "block_id": "b23",
+      "doc_id": "emergent_2022",
+      "kind": "paragraph",
+      "section_path": ["Emergent Abilities of LLMs - 3 Few-Shot Prompted Tasks"],
+      "text": "Across BIG-Bench and MMLU multi-task evaluations, language models trained below roughly 10^22 FLOPs (around 10B parameters) perform near random guessing, whereas performance jumps sharply above the 10^22 training FLOPs threshold."
+    },
+    {
+      "block_id": "b24",
+      "doc_id": "emergent_2022",
+      "kind": "paragraph",
+      "section_path": ["Emergent Abilities of LLMs - 4 Chain-of-Thought"],
+      "text": "Chain-of-thought prompting unlocks emergent multi-step reasoning only once model scale reaches roughly 100B parameters (such as PaLM 540B or LaMDA 137B), while offering near-zero accuracy gain over standard prompting in smaller models."
     }
   ],
   "queries": [
@@ -137,6 +180,10 @@
     {"id": "q17", "category": "table", "question": "What EN-DE and EN-FR BLEU scores did Transformer (big) achieve?", "gold_block_ids": ["b17"], "reference_answer": "28.4 BLEU on EN-DE and 41.8 BLEU on EN-FR."},
     {"id": "q18", "category": "prose", "question": "What F1 score did the 4-layer Transformer achieve on WSJ English constituency parsing?", "gold_block_ids": ["b18"], "reference_answer": "91.3 F1 on WSJ-only and 92.7 F1 in the semi-supervised setting."},
     {"id": "q19", "category": "multi_hop", "question": "How many layers N=6 and attention heads h=8 are used in the encoder-decoder architecture?", "gold_block_ids": ["b04", "b08"], "reference_answer": "N = 6 layers in encoder/decoder stacks and h = 8 parallel attention heads."},
-    {"id": "q20", "category": "refusal", "question": "What was the exact peak GPU memory consumption in gigabytes measured during P100 training?", "gold_block_ids": [], "reference_answer": "INSUFFICIENT_EVIDENCE: The paper does not report exact peak GPU memory consumption in GB."}
+    {"id": "q20", "category": "refusal", "question": "What was the exact peak GPU memory consumption in gigabytes measured during P100 training?", "gold_block_ids": [], "reference_answer": "INSUFFICIENT_EVIDENCE: The paper does not report exact peak GPU memory consumption in GB."},
+    {"id": "q21", "category": "multi_hop", "cross_paper": true, "question": "How do the Transformer encoder sub-layers and Layer Normalization compute per-layer normalization on a single training case?", "gold_block_ids": ["b04", "b19"], "reference_answer": "Each of the N=6 Transformer encoder layers applies multi-head attention and FFN sub-layers normalized via Layer Normalization, which computes mean and variance across hidden units on a single training case without mini-batch dependencies."},
+    {"id": "q22", "category": "multi_hop", "cross_paper": true, "question": "Compare recurrent sequential computation limits in the Transformer paper with why Layer Normalization performs identical computation at training and test times.", "gold_block_ids": ["b02", "b21"], "reference_answer": "Recurrent models factor computation sequentially across symbol positions preventing within-example parallelization, while Layer Normalization uses identical per-case statistics at training and test times without mini-batch running averages."},
+    {"id": "q23", "category": "multi_hop", "cross_paper": true, "question": "Compare the training compute FLOPs of Transformer (big) in the machine translation table against the 10^22 FLOPs emergent ability threshold on MMLU and BIG-Bench.", "gold_block_ids": ["b17", "b23"], "reference_answer": "Transformer (big) used 2.3e19 training FLOPs (achieving 28.4 EN-DE BLEU), orders of magnitude below the ~10^22 training FLOPs threshold where emergent jumps occur on MMLU and BIG-Bench."},
+    {"id": "q24", "category": "multi_hop", "cross_paper": true, "question": "Compare the mathematical formula of the Transformer's Position-wise FFN(x) with Layer Normalization's hidden-unit statistics mu^l and sigma^l.", "gold_block_ids": ["b10", "b20"], "reference_answer": "Transformer FFN computes max(0, xW_1 + b_1)W_2 + b_2 (d_ff=2048, d_model=512), whereas Layer Normalization computes mu^l = (1/H) sum a_i^l and sigma^l = sqrt((1/H) sum (a_i^l - mu^l)^2) with learnable gain g and bias b."}
   ]
 }

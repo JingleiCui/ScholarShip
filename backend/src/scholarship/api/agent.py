@@ -280,6 +280,39 @@ def memory_confirm(body: Memory, user: Identity = Depends(demo_actor)):
         )
 
 
+class MapReduceRequest(Strict):
+    project_id: UUID
+    goal: str = Field(min_length=1, max_length=3000)
+    version_ids: list[UUID] = Field(min_length=1, max_length=20)
+    max_concurrency: int = Field(default=4, ge=1, le=8)
+
+
+@router.post("/map-reduce")
+def map_reduce(
+    body: MapReduceRequest,
+    user: Identity = Depends(demo_actor),
+    idempotency_key: str = Header(min_length=1, max_length=128),
+):
+    from scholarship.agent.map_reduce import submit_and_execute_map_reduce
+
+    return translate_error(
+        submit_and_execute_map_reduce,
+        user.user_id,
+        body.project_id,
+        idempotency_key,
+        body.goal,
+        body.version_ids,
+        max_concurrency=body.max_concurrency,
+    )
+
+
+@router.get("/projects/{project_id}/observability")
+def agent_observability(project_id: UUID, limit: int = 100, user: Identity = Depends(identity)):
+    from scholarship.domains.observability import project_observability_summary
+
+    return project_observability_summary(user.user_id, project_id, limit=limit)
+
+
 @router.delete("/memories/{memory_id}")
 def withdraw(memory_id: UUID, user: Identity = Depends(demo_actor)):
     with tenant_transaction(user.user_id) as c:

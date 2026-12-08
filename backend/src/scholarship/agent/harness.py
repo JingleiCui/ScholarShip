@@ -2,6 +2,8 @@
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import threading
+import time
 from uuid import UUID
 import sqlalchemy as sa
 from scholarship.infrastructure.database import tenant_transaction, engine
@@ -21,18 +23,37 @@ class Capacity(Exception):
     pass
 
 
+_INPROC_MODEL_LOCK = threading.Lock()
+
+
 @contextmanager
-def model_slot():
-    with engine().connect() as conn:
-        ok = conn.scalar(sa.text("SELECT pg_try_advisory_lock(hashtextextended('scholarship.agent.local-model',0))"))
-        conn.commit()
-        if not ok:
+def model_slot(*, wait_seconds: float = 0.0):
+    deadline = time.monotonic() + max(0.0, float(wait_seconds))
+    if wait_seconds > 0:
+        if not _INPROC_MODEL_LOCK.acquire(timeout=wait_seconds):
             raise Capacity()
-        try:
-            yield
-        finally:
-            conn.execute(sa.text("SELECT pg_advisory_unlock(hashtextextended('scholarship.agent.local-model',0))"))
-            conn.commit()
+    else:
+        if not _INPROC_MODEL_LOCK.acquire(blocking=False):
+            raise Capacity()
+    try:
+        with engine().connect() as conn:
+            while True:
+                ok = conn.scalar(
+                    sa.text("SELECT pg_try_advisory_lock(hashtextextended('scholarship.agent.local-model',0))")
+                )
+                conn.commit()
+                if ok:
+                    break
+                if time.monotonic() >= deadline:
+                    raise Capacity()
+                time.sleep(0.05)
+            try:
+                yield
+            finally:
+                conn.execute(sa.text("SELECT pg_advisory_unlock(hashtextextended('scholarship.agent.local-model',0))"))
+                conn.commit()
+    finally:
+        _INPROC_MODEL_LOCK.release()
 
 
 class Harness:
@@ -118,8 +139,8 @@ class Harness:
         with tenant_transaction(self.owner) as c:
             c.execute(calls.update().where(calls.c.id == cid).values(status=status, result=result, usage=usage or {}))
 
-    def invoke(self, gateway, intent, operation, args, role="chat"):
-        with model_slot():
+    def invoke(self, gateway, intent, operation, args, role="chat", *, wait_seconds: float = 0.0):
+        with model_slot(wait_seconds=wait_seconds):
             cid, cached = self.reserve(intent, "model", role + ":" + operation, args)
             if cached is not None:
                 return cached

@@ -212,7 +212,7 @@ def initialize(owner, root, gateway):
         )
 
 
-async def run_node(owner, root, node, gateway, dependencies):
+async def run_node(owner, root, node, gateway, dependencies, *, wait_seconds: float = 0.0):
     cap = REGISTRY[node["capability"]]
     h = Harness(owner, root["id"], node["id"])
     evidence = {e["id"]: e for d in dependencies for e in d["sources"]}
@@ -254,15 +254,17 @@ async def run_node(owner, root, node, gateway, dependencies):
             if observations and observations[-1].get("envelope"):
                 messages.extend(observations[-1]["envelope"])
             answer = await asyncio.to_thread(
-                h.invoke,
-                gateway,
-                str(node["id"]) + ":step:" + str(step),
-                "decide",
-                {
-                    "messages": messages,
-                    "tools": tools if step < root["policy"]["node_rounds"] - 1 else [],
-                    "schema": None if step < root["policy"]["node_rounds"] - 1 else ResearchOutput.model_json_schema(),
-                },
+                lambda: h.invoke(
+                    gateway,
+                    str(node["id"]) + ":step:" + str(step),
+                    "decide",
+                    {
+                        "messages": messages,
+                        "tools": tools if step < root["policy"]["node_rounds"] - 1 else [],
+                        "schema": None if step < root["policy"]["node_rounds"] - 1 else ResearchOutput.model_json_schema(),
+                    },
+                    wait_seconds=wait_seconds,
+                )
             )
             selected = answer.get("tool_calls", [])
             if not selected:
@@ -550,6 +552,11 @@ def finish(owner, root, allnodes):
         c.execute(sessions.update().where(sessions.c.id == root["session_id"]).values(context=context))
         usage = c.scalars(sa.select(calls.c.usage).where(calls.c.root_id == root["id"])).all()
         tokens = sum(u.get("total_tokens") or 0 for u in usage)
+        e2e_ms = (
+            max(0.0, (datetime.now(timezone.utc) - root["started_at"]).total_seconds() * 1000.0)
+            if root.get("started_at")
+            else 0.0
+        )
         c.execute(
             executions.update()
             .where(executions.c.id == root["id"])
@@ -558,14 +565,25 @@ def finish(owner, root, allnodes):
                 metrics={
                     "artifact_count": len(arts),
                     "actual_total_tokens": tokens,
+                    "e2e_ms": round(e2e_ms, 3),
                     "scientific_acceptance": "scoped_model_review_only",
                 },
             )
         )
+    from scholarship.domains.observability import record_run_telemetry
+
+    telemetry_ms = record_run_telemetry(
+        owner,
+        root["id"],
+        {"e2e_ms": e2e_ms},
+        operation="agent_research",
+        extra={"artifact_count": len(arts), "tokens": tokens},
+    )
     return {
         "agent_run_id": str(root["id"]),
         "artifact_ids": [str(a["id"]) for a in arts],
         "review": "scoped_review_passed",
+        "telemetry_ms": telemetry_ms,
         "model_simulated": False,
     }
 
@@ -657,70 +675,85 @@ def advance(owner, project, run, gateway_factory=LocalGateway):
                     ).mappings()
                 ]
                 complete = {n["key"] for n in allnodes if n["status"] == "succeeded"}
-                ready = next(
-                    (
-                        n
-                        for n in allnodes
-                        if n["status"] in {"pending", "running"} and set(n["dependencies"]) <= complete
-                    ),
-                    None,
-                )
-                if not ready:
+                ready_batch = [
+                    n
+                    for n in allnodes
+                    if n["status"] in {"pending", "running"} and set(n["dependencies"]) <= complete
+                ]
+                if not ready_batch:
                     if len(complete) != len(allnodes):
                         raise Pause("dependency_blocked")
                     return finish(owner, root, allnodes)
-                c.execute(nodes.update().where(nodes.c.id == ready["id"]).values(status="running"))
-                # Transitive references remain available without expanding full documents.
-                ancestors = set(ready["dependencies"])
-                for _ in range(len(allnodes)):
-                    for n in allnodes:
-                        if n["key"] in ancestors:
-                            ancestors.update(n["dependencies"])
-                depids = [n["id"] for n in allnodes if n["key"] in ancestors]
-                deps = (
-                    [
-                        dict(d)
-                        for d in c.execute(sa.select(deliverables).where(deliverables.c.node_id.in_(depids))).mappings()
-                    ]
-                    if depids
-                    else []
-                )
-                emit(
-                    c,
-                    run,
-                    "agent.node",
-                    {
-                        "role": ready["role"],
-                        "node": ready["key"],
-                        "capability": ready["capability"],
-                        "message": "开始执行研究子任务。",
-                    },
-                )
-            context = RunContext(
-                owner,
-                project,
-                root["session_id"],
-                run,
-                ready["id"],
-                ready["role"],
-                tuple(root["sources"]),
-                config["models"],
-                root["policy"],
-                root["deadline"],
-            )
-            capability_result = asyncio.run(
-                execute_capability(
-                    ready["capability"],
-                    ready["inputs"],
-                    context,
-                    root=root,
-                    node=ready,
-                    gateway=gateway,
-                    dependencies=deps,
-                )
-            )
-            output, evidence = capability_result.output, capability_result.evidence
-            save_output(owner, root, ready, output, evidence, deps)
+                # Fan out independent researcher Map nodes in parallel within one tick; run reduce/review sequentially
+                if len(ready_batch) > 1 and all(n["role"] == "researcher" for n in ready_batch):
+                    batch = ready_batch[:4]
+                else:
+                    batch = [ready_batch[0]]
+                prepared_batch = []
+                for ready in batch:
+                    c.execute(nodes.update().where(nodes.c.id == ready["id"]).values(status="running"))
+                    ancestors = set(ready["dependencies"])
+                    for _ in range(len(allnodes)):
+                        for n in allnodes:
+                            if n["key"] in ancestors:
+                                ancestors.update(n["dependencies"])
+                    depids = [n["id"] for n in allnodes if n["key"] in ancestors]
+                    deps = (
+                        [
+                            dict(d)
+                            for d in c.execute(
+                                sa.select(deliverables).where(deliverables.c.node_id.in_(depids))
+                            ).mappings()
+                        ]
+                        if depids
+                        else []
+                    )
+                    emit(
+                        c,
+                        run,
+                        "agent.node",
+                        {
+                            "role": ready["role"],
+                            "node": ready["key"],
+                            "capability": ready["capability"],
+                            "parallel_batch": len(batch),
+                            "message": "开始并行执行多论文 Map 研究子任务。" if len(batch) > 1 else "开始执行研究子任务。",
+                        },
+                    )
+                    prepared_batch.append((ready, deps))
+
+            wait_s = 120.0 if len(prepared_batch) > 1 else 0.0
+
+            async def _run_batch():
+                tasks = [
+                    execute_capability(
+                        ready["capability"],
+                        ready["inputs"],
+                        RunContext(
+                            owner,
+                            project,
+                            root["session_id"],
+                            run,
+                            ready["id"],
+                            ready["role"],
+                            tuple(root["sources"]),
+                            config["models"],
+                            root["policy"],
+                            root["deadline"],
+                        ),
+                        root=root,
+                        node=ready,
+                        gateway=gateway,
+                        dependencies=deps,
+                        wait_seconds=wait_s,
+                    )
+                    for ready, deps in prepared_batch
+                ]
+                return await asyncio.gather(*tasks)
+
+            batch_results = asyncio.run(_run_batch())
+            for (ready, deps), cap_res in zip(prepared_batch, batch_results, strict=True):
+                save_output(owner, root, ready, cap_res.output, cap_res.evidence, deps)
             return {"_agent_continue": True}
     except Capacity:
         return {"_agent_continue": True}

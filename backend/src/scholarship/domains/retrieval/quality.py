@@ -9,6 +9,8 @@ def substantive(text, kind="paragraph"):
         return False
     if kind == "formula":
         return len(text.strip()) >= 6
+    if kind == "figure":
+        return len(text.strip()) >= 6
     if kind == "table":
         return len(text) >= 20
     clean = re.sub(r"\(cid:\d+\)", "", text)

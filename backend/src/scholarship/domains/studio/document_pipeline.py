@@ -61,8 +61,11 @@ def parse_document(owner, project, version_id, policy, run=None, *, force=False)
                     },
                 )
 
+    import time
+    from scholarship.domains.observability import normalize_timings, record_run_telemetry
     from scholarship.domains.studio.local_mineru import extract_via_mineru_service
 
+    t_parse_start = time.perf_counter()
     mineru_out = extract_via_mineru_service(path, policy, progress)
     pages, assets = mineru_out if mineru_out is not None else extract(path, policy, progress)
     if digest(path.read_bytes()) != source_hash:
@@ -179,6 +182,10 @@ def parse_document(owner, project, version_id, policy, run=None, *, force=False)
                 source_text_sha256=digest("\n".join(b["text"] for p in pages for b in p["blocks"])),
             )
         )
+    parse_elapsed_ms = round((time.perf_counter() - t_parse_start) * 1000.0, 3)
+    telemetry_ms = normalize_timings({"parse_ms": parse_elapsed_ms, "e2e_ms": parse_elapsed_ms})
+    if run:
+        record_run_telemetry(owner, run, telemetry_ms, operation="parse_document", extra={"pages": len(pages)})
     return {
         "parse_id": str(pid),
         "pages": len(pages),
@@ -187,6 +194,7 @@ def parse_document(owner, project, version_id, policy, run=None, *, force=False)
         "ocr_pages": [p["number"] for p in pages if p["ocr_performed"]],
         "empty_text_pages": [p["number"] for p in pages if not any(b["text"].strip() for b in p["blocks"])],
         "figures": len(assets),
+        "telemetry_ms": telemetry_ms,
         "limitations": LIMITATIONS,
     }
 

@@ -56,7 +56,7 @@ export default function FigureReader({ blockId }: { blockId: string }) {
     <details>
       <summary>识别图内文字与结构</summary>
       <p>
-        识别节点、连线和方向。调用会发送这张图片及图注到配置的云端视觉模型；需支持图片输入并具备调用权限。结果需对照原图核验。
+        识别节点、连线和方向。调用会发送这张图片及图注到当前配置的视觉模型（本地预设优先使用本地 Ollama 视觉模型，不上传云端）；结果需对照原图核验。
       </p>
       <button disabled={busy || pending} onClick={() => void submit()}>
         {busy ? '正在提交' : pending ? '任务处理中或等待核对' : '提交图内识别'}

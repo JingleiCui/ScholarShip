@@ -67,6 +67,7 @@ class OllamaChat:
             "options": {"num_ctx": spec.context_tokens, "num_predict": max_output, "temperature": 0},
         }
         if schema is not None:
+            body["options"]["repeat_penalty"] = 1.12
             body["format"] = deepcopy(schema)
             # Ollama's JSON grammar does not enforce numeric min/max. Constrain
             # the decoder to a declared 0.01 grid rather than clamping replies.
@@ -92,6 +93,9 @@ class OllamaChat:
                         )
         elif structured and spec.json_mode:
             body["format"] = "json"
+        # Ollama 0.40.4 ignores think=False on qwen3-vl templates; an empty think prefill forces direct output.
+        if spec.model.startswith("qwen3-vl") and body["messages"] and body["messages"][-1].get("role") == "user":
+            body["messages"].append({"role": "assistant", "content": "<think>\n</think>\n"})
         return WireRequest("/api/chat", body)
 
     def prepare_tools(self, spec, definition, **kwargs):
@@ -246,6 +250,8 @@ def _ollama_tools(self, spec, definition, *, messages, tools, schema=None, max_o
     wire = self.prepare(
         spec, definition, messages=messages, structured=bool(schema), schema=schema, max_output=max_output
     )
+    if tools and wire.body["messages"] and wire.body["messages"][-1].get("content") == "<think>\n</think>\n":
+        wire.body["messages"].pop()
     for message in wire.body["messages"]:
         for call in message.get("tool_calls", []):
             arguments = call.get("function", {}).get("arguments")

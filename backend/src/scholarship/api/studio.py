@@ -548,12 +548,16 @@ def figure_task(
     block_id: UUID, user: Identity = Depends(demo_actor), idempotency_key: str = Header(min_length=1, max_length=128)
 ):
     from scholarship.domains.studio.figures import source
+    from scholarship.domains.research import project_selection
+    from scholarship.models.catalog import deployment
 
     try:
         with tenant_transaction(user.user_id) as conn:
             row = source(conn, block_id)
+        selection = project_selection(user.user_id, row["project_id"])
+        mode = "local_inference" if deployment(selection.roles["chat"].provider) == "local" else "cloud"
         return submit(
-            user.user_id, row["project_id"], idempotency_key, "figure", {"block_ids": [str(block_id)]}, "cloud"
+            user.user_id, row["project_id"], idempotency_key, "figure", {"block_ids": [str(block_id)]}, mode
         )
     except ExternalDisabled:
         raise HTTPException(409, "cloud_vision_admission_required") from None

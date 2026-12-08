@@ -29,6 +29,7 @@ class State(TypedDict, total=False):
     selected: list
     answer: dict
     retry: bool
+    timings: dict
     result: dict
 
 
@@ -64,6 +65,7 @@ def parent_context(owner, project, candidates):
                     **c,
                     "id": f"parent:{c['block_id']}:{start}",
                     "text": text,
+                    "block_kind": b["kind"],
                     "block_start": start,
                     "retrieval_mode": "parent_paragraph",
                 }
@@ -113,6 +115,7 @@ def section_candidates(owner, project, scope, facets):
                     "id": "section:" + str(b["id"]),
                     "text": clipped(b["canonical_text"], 1800),
                     "block_id": str(b["id"]),
+                    "block_kind": b["kind"],
                     "block_start": 0,
                     "bbox": b["bbox"],
                     "page": b["page_no"],
@@ -148,6 +151,11 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
             sa.select(T["index_profiles"].c.dimensions).where(T["index_profiles"].c.id == UUID(scope[0]["profile_id"]))
         )
 
+    import time
+    from scholarship.domains.observability import extract_ttft_ms, normalize_timings, record_run_telemetry
+
+    t_e2e_start = time.perf_counter()
+
     def event(message):
         with tenant_transaction(owner) as conn:
             emit(conn, run, "progress", {"message": message})
@@ -157,7 +165,9 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
 
         hashed = {**args, "evidence": [asdict(e) for e in args["evidence"]]} if "evidence" in args else args
         step = call_step(owner, project, run, key, hashed)
+        t_call = time.perf_counter()
         reply = gateway.invoke(key, role, operation, args)
+        call_ms = (time.perf_counter() - t_call) * 1000.0
         finish_call(
             owner,
             step,
@@ -168,7 +178,7 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
                 "model": reply["requested_model"],
             },
         )
-        return reply["value"]
+        return reply["value"], call_ms, reply
 
     def plan(state):
         event("正在拆解研究问题，规划跨语言检索与原文章节阅读。")
@@ -184,7 +194,23 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
                 "selected": structured["selected"],
                 "trace": structured["trace"],
             }
+        from scholarship.domains.retrieval.policy_loader import (
+            apply_online_category_arm,
+            classify_query_category,
+            load_best_policy,
+        )
+
+        hot_policy = load_best_policy()
+        q_category = classify_query_category(question, source_count=len(scope))
         value = query_plan(contextual)
+        augmented_queries, selected_arm = apply_online_category_arm(
+            contextual,
+            value["queries"],
+            category=q_category,
+            policy=hot_policy,
+            max_queries=maximum,
+        )
+        value = {**value, "queries": augmented_queries, "category": q_category, "arm": selected_arm}
         return {
             "round": 0,
             "plan": value,
@@ -193,7 +219,15 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
                     "method": "query_plan",
                     "facets": value["facets"],
                     "queries": value["queries"],
-                    "planner": "explicit_research_vocabulary",
+                    "category": q_category,
+                    "bandit_arm": selected_arm,
+                    "hot_policy": {
+                        "rrf_k": hot_policy["rrf_k"],
+                        "dense_weight": hot_policy["dense_weight"],
+                        "bm25_weight": hot_policy["bm25_weight"],
+                        "rerank_pool": hot_policy["rerank_pool"],
+                    },
+                    "planner": "explicit_research_vocabulary_plus_hot_policy",
                 }
             ],
         }
@@ -202,17 +236,19 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
         n = state["round"]
         event(f"第 {n + 1}/{rounds} 轮：跨语言检索正文，并读取相邻段落。")
         queries = state["plan"]["queries"][:maximum]
-        vectors = invoke(
+        vectors, emb_ms, _ = invoke(
             f"query_embedding:{n}",
             "embedding",
             "embed",
             {"texts": queries, "input_kind": "query", "expected_dimensions": dimensions},
         )
         groups, traces = [], []
+        qd_ms = 0.0
         for query, vector in zip(queries, vectors, strict=True):
             r = hybrid(owner, project, scope, query, vector, substantive_only=True)
             groups.append(r["candidates"])
             traces.append({"query": query, "retrieval": r["trace"]})
+            qd_ms += float(r.get("qdrant_ms") or 0.0)
         found = [group[i] for i in range(20) for group in groups if i < len(group)]
         expanded = parent_context(owner, project, found)
         sections = (
@@ -226,8 +262,12 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
             unique.setdefault(item["block_id"], item)
         candidates = list(unique.values())[:20]
         validate_selected(owner, project, candidates)
+        prev_t = dict(state.get("timings") or {})
+        prev_t["embed_ms"] = round(prev_t.get("embed_ms", 0.0) + emb_ms, 3)
+        prev_t["qdrant_ms"] = round(prev_t.get("qdrant_ms", 0.0) + qd_ms, 3)
         return {
             "candidates": candidates,
+            "timings": prev_t,
             "trace": [
                 *state["trace"],
                 {
@@ -237,6 +277,8 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
                     "substantive_parents": len(expanded),
                     "section_blocks": len(sections),
                     "candidate_count": len(candidates),
+                    "embed_ms": round(emb_ms, 3),
+                    "qdrant_ms": round(qd_ms, 3),
                 },
             ],
         }
@@ -265,7 +307,7 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
         if not docs:
             return {"selected": []}
         event("正在重排正文证据，控制章节覆盖与上下文长度。")
-        ranked = invoke(
+        ranked, rrk_ms, _ = invoke(
             f"rerank:{state['round']}",
             "rerank",
             "rank",
@@ -279,12 +321,80 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
             if d["block_id"] in seen or len(selected) >= 8:
                 continue
             text = clipped(d["text"], budget - used) if used < budget else ""
-            if not substantive(text):
+            if not substantive(text, d.get("block_kind", "paragraph")):
                 continue
             selected.append({**d, "text": text})
             seen.add(d["block_id"])
             used += len(text.encode())
-        return {"selected": selected}
+        prev_t = dict(state.get("timings") or {})
+        prev_t["rerank_ms"] = round(prev_t.get("rerank_ms", 0.0) + rrk_ms, 3)
+        return {"selected": selected, "timings": prev_t}
+
+    def _load_visual_evidence(selected):
+        if getattr(gateway, "simulated", True):
+            return []
+        from pathlib import Path
+        from scholarship.domains.retrieval.indexing import load_high_confidence_figures
+        from scholarship.domains.retrieval.profile import digest
+        from scholarship.models.figure_contract import MAX_IMAGE_BYTES, image_data
+
+        visual = []
+        root_dir = (Path(settings().scholar_data_dir) / "files").resolve()
+        with tenant_transaction(owner) as conn:
+            fig_cache: dict[str, dict] = {}
+            for d in selected:
+                b = (
+                    conn.execute(
+                        sa.select(T["document_blocks"])
+                        .where(
+                            T["document_blocks"].c.id == UUID(d["block_id"]),
+                            T["document_blocks"].c.parse_id == UUID(d["parse_id"]),
+                            T["document_blocks"].c.project_id == project,
+                        )
+                    )
+                    .mappings()
+                    .first()
+                )
+                if not b or b["kind"] != "figure" or not b["asset_file_id"]:
+                    continue
+                f = (
+                    conn.execute(
+                        sa.select(T["file_objects"]).where(
+                            T["file_objects"].c.id == b["asset_file_id"], T["file_objects"].c.state == "ready"
+                        )
+                    )
+                    .mappings()
+                    .first()
+                )
+                if not f or f["byte_size"] > MAX_IMAGE_BYTES:
+                    continue
+                path = (root_dir / f["storage_key"]).resolve()
+                if not path.is_relative_to(root_dir) or not path.is_file() or path.stat().st_size != f["byte_size"]:
+                    continue
+                raw = path.read_bytes()
+                if digest(raw) != f["sha256"]:
+                    continue
+                pid_str = str(d["parse_id"])
+                if pid_str not in fig_cache:
+                    fig_cache[pid_str] = load_high_confidence_figures(conn, UUID(pid_str))
+                desc = fig_cache[pid_str].get(str(d["block_id"])) or {}
+                try:
+                    data_url = image_data(raw, f["mime_type"])
+                except ContractError:
+                    continue
+                visual.append(
+                    {
+                        "evidence_id": d["id"],
+                        "block_id": str(d["block_id"]),
+                        "page": d["page"],
+                        "image_data_url": data_url,
+                        "vlm_summary": desc.get("summary", ""),
+                        "visible_labels": desc.get("visible_text", [])[:20],
+                    }
+                )
+                if len(visual) >= 2:
+                    break
+        return visual
 
     def answer(state):
         selected = state["selected"]
@@ -297,20 +407,45 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
                     "insufficient_evidence": True,
                 }
             }
-        event("正在依据正文生成带引用的回答；不支持的部分应明确说明。")
-        value = invoke(
+        visual_evidence = _load_visual_evidence(selected)
+        if visual_evidence:
+            event(f"命中 {len(visual_evidence)} 张原图证据，正在结合原图视觉信息与正文生成带引用的回答。")
+        else:
+            event("正在依据正文生成带引用的回答；不支持的部分应明确说明。")
+        answer_args = {
+            "question": question,
+            "evidence": [Evidence(d["id"], d["text"], d["page"]) for d in selected],
+            "citation_mode": "quote_id_v2"
+            if row["config_json"]["answer_contract"] == "quote-menu-v2"
+            else "quote_id",
+        }
+        if visual_evidence:
+            answer_args["visual_evidence"] = visual_evidence
+        value, ans_ms, ans_receipt = invoke(
             f"answer:{state['round']}",
             "chat",
             "answer",
-            {
-                "question": question,
-                "evidence": [Evidence(d["id"], d["text"], d["page"]) for d in selected],
-                "citation_mode": "quote_id_v2"
-                if row["config_json"]["answer_contract"] == "quote-menu-v2"
-                else "quote_id",
-            },
+            answer_args,
         )
-        return {"answer": value}
+        gw_timings = getattr(gateway, "call_timings", None) or []
+        ttft_ms = (
+            float(gw_timings[-1]["ttft_ms"])
+            if gw_timings and gw_timings[-1].get("role") == "chat"
+            else extract_ttft_ms(None, float(ans_receipt.get("elapsed_ms") or ans_ms))[0]
+        )
+        prev_t = dict(state.get("timings") or {})
+        prev_t["llm_ttft_ms"] = round(ttft_ms, 3)
+        next_trace = list(state.get("trace", []))
+        if visual_evidence:
+            next_trace.append(
+                {
+                    "method": "multimodal_figure_grounding",
+                    "round": state["round"] + 1,
+                    "figure_blocks": [v["block_id"] for v in visual_evidence],
+                    "images_attached": len(visual_evidence),
+                }
+            )
+        return {"answer": value, "trace": next_trace, "timings": prev_t}
 
     def judge(state):
         retry = bool(state["answer"]["insufficient_evidence"] and state["round"] + 1 < rounds)
@@ -338,9 +473,15 @@ def run_graph(owner, project, run, row, gateway, *, interrupt_after=None):
         from scholarship.domains.cancellation import check_cancelled
 
         check_cancelled(owner, run)
-        return {
-            "result": persist_answer(owner, project, run, question, state["answer"], state["selected"], state["trace"])
-        }
+        final_timings = normalize_timings(
+            {
+                **(state.get("timings") or {}),
+                "e2e_ms": (time.perf_counter() - t_e2e_start) * 1000.0,
+            }
+        )
+        persisted = persist_answer(owner, project, run, question, state["answer"], state["selected"], state["trace"])
+        record_run_telemetry(owner, run, final_timings, operation="research_qa")
+        return {"result": {**persisted, "telemetry_ms": final_timings}}
 
     with psycopg.connect(
         settings().dsn("checkpoint"),

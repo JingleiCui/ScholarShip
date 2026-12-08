@@ -111,11 +111,22 @@ def contextualize_chunk(
         parts.append(f"[Table]\n{md}")
     elif kind == "figure":
         desc = (structured_json or {}).get("figure_description") or {}
+        ftype = desc.get("figure_type", "")
         summary = desc.get("summary", "")
-        visible = ", ".join(desc.get("visible_text", [])[:20])
-        parts.append(f"[Figure] {text}")
+        visible = ", ".join(desc.get("visible_text", [])[:25])
+        node_labels = ", ".join(
+            dict.fromkeys(
+                n.get("text", "").strip()
+                for n in (desc.get("nodes") or [])
+                if isinstance(n, dict) and n.get("text", "").strip()
+            )
+        )
+        header = f"[Figure:{ftype}] {text}" if ftype else f"[Figure] {text}"
+        parts.append(header)
         if summary:
             parts.append(f"Summary: {summary}")
+        if node_labels:
+            parts.append(f"Components: {node_labels}")
         if visible:
             parts.append(f"Visible labels: {visible}")
     else:

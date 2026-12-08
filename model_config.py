@@ -12,8 +12,8 @@ RESEARCH_QA_POLICY = {
 }
 AUTO_DOCUMENT_PREPARATION = {
     "enabled": True,
-    "recognize_figures": False,  # On-demand in Studio/Reading; avoids eager 9B VLM memory spike on upload.
-    "translate_document": False,  # On-demand in Studio/Reading; keeps upload -> QA index ready in seconds.
+    "recognize_figures": True,  # Automatically recognize figures via local vision model during document preparation.
+    "translate_document": False,  # On-demand in Studio/Reading; keeps upload -> QA index ready fast.
     "max_local_index_requests": 128,  # Bounded local embedding batches; never applies to cloud.
 }
 LOCAL_DOCUMENT_POLICY = {
@@ -27,7 +27,8 @@ LOCAL_DOCUMENT_POLICY = {
     "max_model_tasks": 200,
     "tesseract_command": "tesseract",
 }
-LOCAL_FIGURE_MODEL = "ollama_chat"
+LOCAL_FIGURE_MODEL = "ollama_vision"  # Dedicated local VLM (qwen3-vl:8b / ollama_qwen25vl / mlx_qwen3_vl).
+LOCAL_FIGURE_CANDIDATES = ("ollama_vision", "ollama_qwen25vl", "mlx_qwen3_vl", "ollama_chat")
 FIGURE_MODEL = "openrouter_vision"  # Independent visual model for new figure tasks; no automatic calls.
 INFERENCE_MODE = "auto"  # auto: mixed roles allowed; local/cloud restrict actual model dispatch.
 ACTIVE_PRESET = "local"  # mock / local / free_api (ChatAnywhere) / free_gemma
@@ -81,6 +82,11 @@ PROVIDER_DEFINITIONS = {
         "figure_policy": "nodes_then_edges",
         "roles": {"chat": "ollama_chat", "translation": "ollama_chat", "embedding": "ollama_embedding"},
         "base_urls": ["http://127.0.0.1:11434"],
+    },
+    "mlx_vlm": {
+        "deployment": "local",
+        "roles": {"chat": "openai_chat"},
+        "base_urls": ["http://127.0.0.1:18084/v1"],
     },
     "local_reranker": {"deployment": "local", "roles": {"rerank": "rerank"}, "base_urls": ["http://127.0.0.1:18083"]},
     "mineru_local": {
@@ -137,6 +143,27 @@ MODELS = {
         "json_mode": True,
         "context_tokens": 8192,
     },
+    "ollama_vision": {
+        "provider": "ollama",
+        "model": "qwen3-vl:8b",
+        "base_url": "http://127.0.0.1:11434",
+        "json_mode": True,
+        "context_tokens": 8192,
+    },
+    "ollama_qwen25vl": {
+        "provider": "ollama",
+        "model": "qwen2.5vl:7b",
+        "base_url": "http://127.0.0.1:11434",
+        "json_mode": True,
+        "context_tokens": 8192,
+    },
+    "mlx_qwen3_vl": {
+        "provider": "mlx_vlm",
+        "model": "mlx-community/Qwen3-VL-8B-Instruct-4bit",
+        "base_url": "http://127.0.0.1:18084/v1",
+        "json_mode": True,
+        "context_tokens": 8192,
+    },
     "ollama_embedding": {
         "provider": "ollama",
         "model": "qwen3-embedding:0.6b",
@@ -169,6 +196,9 @@ MODEL_CAPABILITIES = {
     "openrouter_embedding": ["embedding"],
     "openrouter_rerank": ["rerank"],
     "ollama_chat": ["chat", "translation"],
+    "ollama_vision": ["chat"],
+    "ollama_qwen25vl": ["chat"],
+    "mlx_qwen3_vl": ["chat"],
     "ollama_embedding": ["embedding"],
     "local_rerank": ["rerank"],
     "mineru_local": ["parser"],
@@ -210,7 +240,10 @@ ROLE_OVERRIDES = {}
 
 # Models eligible for image-input contract; account access is verified separately.
 VISION_MODEL_BINDINGS = [
+    ("ollama", "qwen3-vl:8b"),
+    ("ollama", "qwen2.5vl:7b"),
     ("ollama", "qwen3.5:9b"),
+    ("mlx_vlm", "mlx-community/Qwen3-VL-8B-Instruct-4bit"),
     ("chatanywhere", "gpt-4o-mini"),
     ("openrouter", "nvidia/nemotron-3.5-super-vl:free"),
 ]

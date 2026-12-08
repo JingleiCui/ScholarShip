@@ -4,6 +4,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import time
 from uuid import uuid4
 
@@ -13,6 +14,9 @@ from psycopg import sql
 from fastapi.testclient import TestClient
 
 from scholarship.config import PROJECT_ROOT, settings
+
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 from scholarship.infrastructure.database import engine
 from scholarship.infrastructure.initialize import admin_engine, migrate, seed
 from scholarship.infrastructure.schema import tables

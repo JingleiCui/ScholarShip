@@ -82,6 +82,7 @@ class ProductionGateway(AbstractContextManager):
     def __init__(self, owner, project, run, selection, *, transport_factory=network_transport):
         self.owner, self.project, self.run, self.selection = owner, project, run, selection
         self.transport_factory, self.transports = transport_factory, {}
+        self.call_timings = []
 
     def invoke(self, intent, role, operation, arguments):
         check_cancelled(self.owner, self.run)
@@ -163,6 +164,19 @@ class ProductionGateway(AbstractContextManager):
                     usage["total_tokens"] = usage["input_tokens"]
                     usage["total_tokens_basis"] = "non_generating_input_only"
             raw = client.last_response or {}
+            from scholarship.domains.observability import extract_ttft_ms
+
+            ttft_ms, ttft_src = extract_ttft_ms(raw, receipt.get("elapsed_ms") or 0.0)
+            self.call_timings.append(
+                {
+                    "intent": intent,
+                    "role": role,
+                    "operation": operation,
+                    "elapsed_ms": float(receipt.get("elapsed_ms") or 0.0),
+                    "ttft_ms": ttft_ms if role in {"chat", "translation"} else 0.0,
+                    "ttft_source": ttft_src if role in {"chat", "translation"} else None,
+                }
+            )
             cost = (raw.get("usage") or {}).get("cost")
             if cost is not None:
                 from decimal import Decimal, InvalidOperation

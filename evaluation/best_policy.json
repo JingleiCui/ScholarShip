@@ -1,0 +1,18 @@
+{
+  "rrf_k": 60,
+  "dense_weight": 1.0,
+  "bm25_weight": 1.0,
+  "rerank_pool": 6,
+  "query_rewrites": {
+    "q01": "propose new simple network architecture",
+    "q10": "operatorname ffn max w_1 b_1",
+    "q19": "composed identical each sub layer"
+  },
+  "category_arms": {
+    "figure": "direct",
+    "formula": "direct",
+    "multi_hop": "direct",
+    "prose": "direct",
+    "table": "direct"
+  }
+}

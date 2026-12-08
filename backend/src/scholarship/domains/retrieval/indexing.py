@@ -97,6 +97,66 @@ def block_rows(conn, pid):
     )
 
 
+def load_high_confidence_figures(conn, pid) -> dict[str, dict]:
+    """Load latest non-rejected, high-confidence figure descriptions for parse `pid` without mutating blocks."""
+    from scholarship.models.figure_contract import is_high_confidence_figure
+
+    rows = (
+        conn.execute(
+            sa.select(T["artifact_versions"].c.id, T["artifact_versions"].c.metadata_json)
+            .join(T["artifacts"], T["artifacts"].c.id == T["artifact_versions"].c.artifact_id)
+            .where(
+                T["artifacts"].c.kind == "figure",
+                T["artifact_versions"].c.metadata_json["source"]["parse_id"].astext == str(pid),
+            )
+            .order_by(T["artifact_versions"].c.created_at.desc())
+        )
+        .mappings()
+        .all()
+    )
+    if not rows:
+        return {}
+    by_block: dict[str, dict] = {}
+    for r in rows:
+        meta = r["metadata_json"] or {}
+        bid = (meta.get("source") or {}).get("block_id")
+        if not bid or bid in by_block:
+            continue
+        review = conn.scalar(
+            sa.select(T["audit_events"].c.safe_payload)
+            .where(
+                T["audit_events"].c.action == "figure_content_review",
+                T["audit_events"].c.subject_json["artifact_version_id"].astext == str(r["id"]),
+            )
+            .order_by(T["audit_events"].c.created_at.desc())
+            .limit(1)
+        )
+        assessment = (review or {}).get("assessment")
+        desc = meta.get("description")
+        if is_high_confidence_figure(desc, review_assessment=assessment):
+            by_block[bid] = desc
+    return by_block
+
+
+def _enriched_v2_chunks_for_parse(conn, pid):
+    """Build v2 multimodal chunks with high-confidence figure descriptions attached in-memory."""
+    all_blocks = block_rows(conn, pid)
+    fig_descs = load_high_confidence_figures(conn, pid)
+    items = []
+    for idx_b, raw_b in enumerate(all_blocks):
+        if raw_b["kind"] == "other":
+            continue
+        b = dict(raw_b)
+        if b["kind"] == "figure" and str(b["id"]) in fig_descs:
+            b["structured_json"] = {**(b["structured_json"] or {}), "figure_description": fig_descs[str(b["id"])]}
+        prev_txt = all_blocks[idx_b - 1]["canonical_text"][:300] if idx_b > 0 else ""
+        next_txt = all_blocks[idx_b + 1]["canonical_text"][:300] if idx_b + 1 < len(all_blocks) else ""
+        neighbor = f"{prev_txt} {next_txt}".strip()
+        for ch in index_multimodal_block(b, neighbor_context=neighbor):
+            items.append((b, ch))
+    return items, fig_descs
+
+
 def prepare_generation(owner, vid, pid, profile_id=None, *, simulated=True, generation_step=None):
     with tenant_transaction(owner) as conn:
         conn.execute(sa.select(T["paper_versions"].c.id).where(T["paper_versions"].c.id == vid).with_for_update())
@@ -165,7 +225,24 @@ def prepare_generation(owner, vid, pid, profile_id=None, *, simulated=True, gene
             .mappings()
             .first()
         )
-        if old and (generation_step is None or old["id"] == v["active_index_id"]):
+        needs_figure_refresh = False
+        if old and not simulated:
+            fig_descs_probe = load_high_confidence_figures(conn, pid)
+            if fig_descs_probe:
+                existing_fig_lex = " ".join(
+                    conn.scalars(
+                        sa.select(T["retrieval_chunks"].c.lexical_text).where(
+                            T["retrieval_chunks"].c.generation_id == old["id"],
+                            T["retrieval_chunks"].c.block_kind == "figure",
+                        )
+                    ).all()
+                )
+                for desc in fig_descs_probe.values():
+                    summary_lex = lexical((desc.get("summary") or "")[:80])
+                    if summary_lex and summary_lex not in existing_fig_lex:
+                        needs_figure_refresh = True
+                        break
+        if old and not needs_figure_refresh and (generation_step is None or old["id"] == v["active_index_id"]):
             if generation_step is not None:
                 conn.execute(
                     T["run_steps"]
@@ -201,20 +278,30 @@ def prepare_generation(owner, vid, pid, profile_id=None, *, simulated=True, gene
             .returning(T["index_generations"].c.id)
         )
         manifest = []
-        all_blocks = block_rows(conn, pid)
-        for idx_b, b in enumerate(all_blocks):
-            if b["kind"] == "other":
-                continue
-            if not simulated:
-                prev_txt = all_blocks[idx_b - 1]["canonical_text"][:300] if idx_b > 0 else ""
-                next_txt = all_blocks[idx_b + 1]["canonical_text"][:300] if idx_b + 1 < len(all_blocks) else ""
-                neighbor = f"{prev_txt} {next_txt}".strip()
-                chunk_items = [
-                    (ch["block_start"], ch["block_end"], ch["canonical_text"], ch["token_count"], ch["embedding_text"])
-                    for ch in index_multimodal_block(b, neighbor_context=neighbor)
-                ]
-            else:
-                chunk_items = [(a, z, text, count, text) for a, z, text, count in index_chunks(b)]
+        if not simulated:
+            v2_items, _ = _enriched_v2_chunks_for_parse(conn, pid)
+            grouped_items = [
+                (
+                    b,
+                    [
+                        (
+                            ch["block_start"],
+                            ch["block_end"],
+                            ch["canonical_text"],
+                            ch["token_count"],
+                            ch["embedding_text"],
+                        )
+                    ],
+                )
+                for b, ch in v2_items
+            ]
+        else:
+            grouped_items = [
+                (b, [(a, z, text, count, text) for a, z, text, count in index_chunks(b)])
+                for b in block_rows(conn, pid)
+                if b["kind"] != "other"
+            ]
+        for b, chunk_items in grouped_items:
             for a, z, text, count, lex_src in chunk_items:
                 n = len(manifest)
                 point = uuid5(NAMESPACE_URL, f"scholarship:{v['project_id']}:{gid}:{n}")
@@ -341,7 +428,13 @@ def build_index(
     task_generation=False,
     batch_size=10,
 ):
+    from scholarship.domains.observability import record_run_telemetry
     from scholarship.domains.runs import emit
+    import time
+
+    t_build_start = time.perf_counter()
+    embed_total_ms = 0.0
+    qdrant_total_ms = 0.0
 
     def progress(stage, message, **counts):
         with tenant_transaction(owner) as conn:
@@ -363,28 +456,29 @@ def build_index(
             raise ContractError("embedding_config_mismatch")
         with tenant_transaction(owner) as conn:
             version_scope(conn, vid)
-            bs = block_rows(conn, pid)
             texts = []
-            for idx_b, b in enumerate(bs):
-                if b["kind"] == "other":
-                    continue
-                if not simulated:
-                    prev_txt = bs[idx_b - 1]["canonical_text"][:300] if idx_b > 0 else ""
-                    next_txt = bs[idx_b + 1]["canonical_text"][:300] if idx_b + 1 < len(bs) else ""
-                    for ch in index_multimodal_block(b, neighbor_context=f"{prev_txt} {next_txt}".strip()):
-                        texts.append(ch["embedding_text"])
-                else:
-                    for _, _, text, _ in index_chunks(b):
-                        texts.append(text)
+            if not simulated:
+                v2_items, _ = _enriched_v2_chunks_for_parse(conn, pid)
+                texts = [ch["embedding_text"] for _, ch in v2_items]
+            else:
+                for b in block_rows(conn, pid):
+                    if b["kind"] != "other":
+                        for _, _, text, _ in index_chunks(b):
+                            texts.append(text)
         if not texts:
             raise ContractError("no_indexable_blocks")
         executor_new = ModelExecutor(owner)
         probe_key = f"dimension:{pid}:{fingerprint(model_selection.snapshot())[:16]}"
 
         def invoke(intent, arguments):
+            nonlocal embed_total_ms
+            t_emb = time.perf_counter()
             if model_gateway is not None:
-                return model_gateway.invoke(intent, "embedding", "embed", arguments)
-            return executor_new.execute(run, intent, model_selection, "embedding", model_client, arguments, "embed")
+                res = model_gateway.invoke(intent, "embedding", "embed", arguments)
+            else:
+                res = executor_new.execute(run, intent, model_selection, "embedding", model_client, arguments, "embed")
+            embed_total_ms += (time.perf_counter() - t_emb) * 1000.0
+            return res
 
         progress("embedding", "正在编码首个片段并核对向量维度。", completed=0, total=len(texts))
         probe = invoke(
@@ -438,6 +532,12 @@ def build_index(
             ensure_collection(client, g["collection_name"], dimensions)
         if type(batch_size) is not int or not 1 <= batch_size <= 32:
             raise ContractError("invalid_embedding_batch_size")
+        enriched_by_chunk_no = {}
+        if not simulated:
+            with tenant_transaction(owner) as conn:
+                v2_items, _ = _enriched_v2_chunks_for_parse(conn, pid)
+            if len(v2_items) == len(rows):
+                enriched_by_chunk_no = {idx: ch["embedding_text"] for idx, (_, ch) in enumerate(v2_items)}
         for offset in range(0, len(rows), batch_size):
             from scholarship.domains.cancellation import check_cancelled
 
@@ -447,7 +547,9 @@ def build_index(
                 [c["canonical_text"] for c in batch]
                 if simulated
                 else [
-                    contextualize_chunk(c["section_path"], c["block_kind"], c["canonical_text"])
+                    enriched_by_chunk_no.get(
+                        c["chunk_no"], contextualize_chunk(c["section_path"], c["block_kind"], c["canonical_text"])
+                    )
                     for c in batch
                 ]
             )
@@ -479,6 +581,7 @@ def build_index(
             for c, vec in zip(batch, vectors, strict=True):
                 length = sum(n * n for n in vec) ** 0.5
                 expected_vectors[str(c["point_id"])] = [n / length for n in vec]
+            t_qd = time.perf_counter()
             client.upsert(
                 g["collection_name"],
                 points=[
@@ -487,6 +590,7 @@ def build_index(
                 ],
                 wait=True,
             )
+            qdrant_total_ms += (time.perf_counter() - t_qd) * 1000.0
             done = offset + len(batch)
             progress("embedding", f"向量化与写入已完成 {done}/{len(rows)} 个片段。", completed=done, total=len(rows))
         check_cancelled(owner, run)
@@ -550,6 +654,17 @@ def build_index(
                 T["run_steps"].update().where(T["run_steps"].c.id == generation_step).values(status="succeeded")
             )
     progress("index_ready", "索引校验完成，可以基于原文提问。", completed=len(rows), total=len(rows))
+    record_run_telemetry(
+        owner,
+        run,
+        {
+            "embed_ms": embed_total_ms,
+            "qdrant_ms": qdrant_total_ms,
+            "e2e_ms": (time.perf_counter() - t_build_start) * 1000.0,
+        },
+        operation="build_index",
+        extra={"chunks": len(rows), "generation_id": str(g["id"])},
+    )
     return g["id"]
 
 
@@ -607,10 +722,17 @@ def snapshot(owner, project, versions, *, model_selection=None, simulated=True):
         return result
 
 
-def hybrid(owner, project, scope, question, query_vector, *, substantive_only=False):
+def hybrid(owner, project, scope, question, query_vector, *, substantive_only=False, policy_override=None):
     if not scope:
         return {"candidates": [], "trace": []}
     from scholarship.adapters.providers import finite
+    from scholarship.domains.retrieval.policy_loader import load_best_policy
+
+    active_policy = policy_override if isinstance(policy_override, dict) else load_best_policy()
+    rrf_k = int(active_policy.get("rrf_k", 60))
+    dense_w = float(active_policy.get("dense_weight", 1.0))
+    bm25_w = float(active_policy.get("bm25_weight", 1.0))
+    rerank_cap = min(RERANK_CANDIDATES, max(6, int(active_policy.get("rerank_pool", RERANK_CANDIDATES))))
 
     if len({g["profile_id"] for g in scope}) != 1:
         raise ContractError("mixed_embedding_profiles")
@@ -627,8 +749,11 @@ def hybrid(owner, project, scope, question, query_vector, *, substantive_only=Fa
     # Validate every component, including values after the first non-zero one.
     for value in query_vector:
         finite(value)
+    import time
+
     trace = []
     candidates = []
+    qdrant_ms = 0.0
     with closing(qdrant_client()) as client:
         for g in scope:
             expected = {
@@ -640,6 +765,7 @@ def hybrid(owner, project, scope, question, query_vector, *, substantive_only=Fa
                 "parse_revision_id": g["parse_id"],
             }
             f = m.Filter(must=[m.FieldCondition(key=k, match=m.MatchValue(value=v)) for k, v in expected.items()])
+            t_qd = time.perf_counter()
             dense = client.query_points(
                 g["collection_name"], query=query_vector, using="dense", query_filter=f, limit=RECALL, with_payload=True
             ).points
@@ -651,16 +777,18 @@ def hybrid(owner, project, scope, question, query_vector, *, substantive_only=Fa
                 limit=RECALL,
                 with_payload=True,
             ).points
+            qdrant_ms += (time.perf_counter() - t_qd) * 1000.0
             scores = {}
             points = {}
-            for group in [dense, sparse]:
+            for weight, group in ((dense_w, dense), (bm25_w, sparse)):
                 for rank, point in enumerate(group):
                     key = str(point.id)
                     points[key] = point
-                    scores[key] = scores.get(key, 0) + 1 / (60 + rank + 1)
+                    scores[key] = scores.get(key, 0.0) + weight / (rrf_k + rank + 1)
             trace.append(
                 {
                     "generation_id": g["id"],
+                    "policy": {"rrf_k": rrf_k, "dense_weight": dense_w, "bm25_weight": bm25_w},
                     "dense": [{"point": str(p.id), "score": p.score} for p in dense],
                     "bm25": [{"point": str(p.id), "score": p.score} for p in sparse],
                 }
@@ -742,6 +870,7 @@ def hybrid(owner, project, scope, question, query_vector, *, substantive_only=Fa
                             "parse_id": g["parse_id"],
                             "generation_id": g["id"],
                             "block_id": str(s["block_id"]),
+                            "block_kind": c["block_kind"],
                             "block_start": s["block_start"],
                             "bbox": s["bbox"],
                             "rrf": scores[str(c["point_id"])],
@@ -753,8 +882,8 @@ def hybrid(owner, project, scope, question, query_vector, *, substantive_only=Fa
         for g in scope
     }
     merged = []
-    while len(merged) < RERANK_CANDIDATES and any(groups.values()):
+    while len(merged) < rerank_cap and any(groups.values()):
         for group in groups.values():
-            if group and len(merged) < RERANK_CANDIDATES:
+            if group and len(merged) < rerank_cap:
                 merged.append(group.pop(0))
-    return {"candidates": merged, "trace": trace}
+    return {"candidates": merged, "trace": trace, "qdrant_ms": round(qdrant_ms, 3)}
